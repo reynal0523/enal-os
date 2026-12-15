@@ -1,3 +1,4 @@
+/* ENAL_RELEASE:5.8.0 */
 (()=>{
 'use strict';
 const KEY='enal_os_v1_data';
@@ -5,7 +6,7 @@ const RECOVERY_KEY='enal_os_v1_recovery';
 const SAVE_META_KEY='enal_os_v1_save_meta';
 let writeFailed=false;
 let storageIssue=false;
-const NAV=[['dashboard','⌂','Dashboard'],['focus','🎯','Focus Mode'],['tasks','☑','Checklist'],['finance','₱','Finances'],['insights','▤','Insights'],['weekly','◷','Weekly Review'],['savings','◎','Savings'],['ideas','✦','Idea Vault'],['velora','◈','Velora Plan'],['calendar','▦','Calendar'],['journal','📓','Journal'],['motivation','🌄','Motivation'],['settings','⚙','Settings']];
+const NAV=[['dashboard','⌂','Dashboard'],['focus','🎯','Focus Mode'],['tasks','☑','Checklist'],['finance','₱','Finances'],['insights','▤','Insights'],['weekly','◷','Weekly Review'],['savings','◎','Savings'],['ideas','✦','Idea Vault'],['calendar','▦','Calendar'],['journal','📓','Journal'],['motivation','🌄','Motivation'],['settings','⚙','Settings']];
 const $=(s)=>document.querySelector(s);
 const esc=(v='')=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -20,10 +21,10 @@ const monthKey=(s)=>String(s||'').slice(0,7);
 const blank=()=>({version:1,settings:{name:'Boss',monthlyGoal:0},tasks:[],transactions:[],bills:[],billPayments:[],savingsGoals:[],savingsMoves:[],routines:[],routineChecks:[],ideas:[],projectItems:[],journals:[],motivations:[],strategy:{vision:'Build a reliable, separate Automotive product with verified releases.',focus:'Identify the next verified task and current blockers.',next:'Review local repository, validation evidence, and roadmap before making changes.',risk:'Keep Velora Automotive separate from other business domains; do not expose proprietary workflow internals.'}});
 function normalize(raw){if(!raw||typeof raw!=='object'||raw.version!==1)throw Error('This backup format is not supported.');const out=blank();for(const key of ['tasks','transactions','bills','billPayments','ideas','projectItems']){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error(`Invalid ${key} in backup.`);out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}for(const key of ['journals','motivations','savingsGoals','savingsMoves']){if(raw[key]!==undefined){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error('Invalid '+key+' in backup.');out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}}for(const key of ['routines','routineChecks']){if(raw[key]!==undefined){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error('Invalid '+key+' in backup.');out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}}if(raw.settings&&typeof raw.settings==='object')out.settings={...out.settings,...raw.settings};if(raw.strategy&&typeof raw.strategy==='object')out.strategy={...out.strategy,...raw.strategy};return out;}
 let data;try{const stored=localStorage.getItem(KEY);data=stored?normalize(JSON.parse(stored)):blank();}catch(e){data=blank();storageIssue=true;console.error('ENAL OS stored data appears invalid. Existing raw records were NOT overwritten:',e)}
-let page=['dashboard','focus','tasks','finance','insights','weekly','savings','ideas','velora','calendar','journal','motivation','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
+let page=['dashboard','focus','tasks','finance','insights','weekly','savings','ideas','calendar','journal','motivation','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
 if(storageIssue)page='settings';
 let insightPeriod='month',taskFilter='open',transactionFilter='month',ideaFilter='all',projectFilter='all',calMonth=localDate().slice(0,7),selectedCalDate=localDate(),toastTimer;
-function save(){if(storageIssue){writeFailed=true;renderSaveStatus();notify('Your stored data needs recovery. Open Settings.');return false}try{localStorage.setItem(KEY,JSON.stringify(data));writeFailed=false;recordSaveMeta('lastSavedAt');renderSaveStatus();return true}catch(e){writeFailed=true;renderSaveStatus();notify('Saving failed. Check storage and export a backup.');console.error(e);return false}}
+function save(){if(storageIssue){writeFailed=true;renderSaveStatus();notify('Your stored data needs recovery. Open Settings.');return false}try{const next=JSON.stringify(data),previous=localStorage.getItem(KEY);localStorage.setItem(KEY,next);if(previous!==next)autoCheckpoint576(previous);writeFailed=false;recordSaveMeta('lastSavedAt');renderSaveStatus();return true}catch(e){writeFailed=true;renderSaveStatus();notify('Saving failed. Check storage and export a backup.');console.error(e);return false}}
 /* ENAL OS V1.8 — clear locally persisted status; external backup reminder. */
 function readSaveMeta(){try{const raw=JSON.parse(localStorage.getItem(SAVE_META_KEY)||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{}}catch{return {}}}
 function recordSaveMeta(field){try{const meta=readSaveMeta();meta[field]=new Date().toISOString();localStorage.setItem(SAVE_META_KEY,JSON.stringify(meta))}catch(e){console.warn("Save metadata unavailable:",e)}}
@@ -85,6 +86,9 @@ function grabDaySummary(day){
 }
 function grabFinancePanel(){
  const today=localDate(),current=grabDaySummary(today);
+ const foodToday=data.transactions.filter(t=>t.date===today&&t.type==='expense'&&!t.billPaymentId&&(t.category==='Food'||t.category==='Daily Food')).reduce((s,t)=>s+(Number(t.amount)||0),0);
+ const billsPaidToday=data.billPayments.filter(p=>p.date===today).reduce((s,p)=>s+(Number(p.amount)||0),0);
+ const onHandRecord=(Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[]).find(x=>x&&x.date===today&&Number.isFinite(Number(x.total)));
  const days=Array.from({length:7},(_,i)=>grabDaySummary(shiftDays(today,i-6)));
  const past7=days.reduce((a,d)=>({gross:a.gross+d.gross,fuel:a.fuel+d.fuel,other:a.other+d.other,net:a.net+d.net}),{gross:0,fuel:0,other:0,net:0});
  const target=Math.max(0,Number(data.settings.dailyGrabGoal)||0);
@@ -100,7 +104,9 @@ function grabFinancePanel(){
   +'<div><span class="eyebrow">TODAY RECORDED NET</span><strong class="'+(current.net<0?'money-negative':'money-positive')+'">'+money(current.net)+'</strong></div>'
   +'</div>'
   +'<div class="grab-target"><div class="flex-between"><span class="small">Daily net target</span><strong class="small">'+(target?money(Math.max(0,current.net))+' / '+money(target):'Not set')+'</strong></div><div class="meter"><div style="width:'+pct+'%"></div></div><p class="small muted">'+(target?money(Math.max(0,target-current.net))+' remaining (based on logged net)':'Set a target to track daily progress.')+'</p></div>'
-  +'<div class="grab-buttons"><button class="btn btn-primary btn-small" data-act="grab-income">+ Grab income</button><button class="btn btn-small" data-act="grab-fuel">+ Fuel</button><button class="btn btn-small" data-act="grab-cost">+ Grab expense</button></div>'
+  +'<div class="grab-buttons"><button class="btn btn-primary btn-small" data-act="grab-income">+ Grab income</button><button class="btn btn-small" data-act="grab-fuel">+ Fuel</button><button class="btn btn-small" data-act="grab-cost">+ Grab expense</button><button class="btn btn-small" data-act="grab-food">+ Food / personal</button></div>'
+  +'<div class="grab-coverage" style="margin-top:12px"><div><span class="eyebrow">FOOD / PERSONAL TODAY</span><strong>'+money(foodToday)+'</strong></div><div><span class="eyebrow">BILLS PAID TODAY</span><strong>'+money(billsPaidToday)+'</strong><span class="small muted">Auto-logged when you use Pay</span></div><div><span class="eyebrow">SAVED ON-HAND TOTAL</span><strong>'+(onHandRecord?money(onHandRecord.total):'Not saved')+'</strong><span class="small muted">'+(onHandRecord?'Manual snapshot today':'Update below after checking balances')+'</span></div></div>'
+  +'<p class="small muted grab-help">Daily check-in is a quick summary, not an extra transaction. Food is separate from Grab operating net. Bill payments count from the app’s Pay action, so don’t add them again manually. On-hand is your last saved balance snapshot.</p>'
   +'<div class="grab-coverage"><div><span class="eyebrow">LAST 7 DAYS GRAB NET</span><strong class="'+(past7.net<0?'money-negative':'')+'">'+money(past7.net)+'</strong></div><div><span class="eyebrow">NEXT 7 DAYS + OVERDUE BILLS</span><strong>'+money(billsDue)+'</strong></div><div><span class="eyebrow">ILLUSTRATIVE GAP</span><strong>'+money(gap)+'</strong></div></div>'
   +'<p class="small muted grab-help">Planning comparison only, <strong>not cash available</strong>: past earnings may already be spent. Upcoming bills are estimated from your schedules; overdue amounts are listed once and not assumed paid. Existing generic Fuel entries count as Grab fuel. Do not log costs twice if payouts already include deductions.</p>'
   +'<details class="grab-history"><summary>Past 7 days — daily breakdown</summary><div class="grab-table-wrap"><table><thead><tr><th>Date</th><th>Grab income</th><th>Costs</th><th>Net</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>'
@@ -195,13 +201,36 @@ function insightGroupRows(groups,total){
  const max=groups.length?groups[0][1]:1;
  return groups.length?groups.slice(0,12).map(([name,amount])=>{const pct=total>0?Math.round(amount/total*100):0,width=Math.min(100,Math.max(0,amount/max*100));return '<div class="insight-group"><div class="flex-between"><span class="item-title">'+esc(name)+'</span><strong>'+money(amount)+' <span class="muted small">('+pct+'%)</span></strong></div><div class="insight-track"><div style="width:'+width+'%"></div></div></div>'}).join(""):empty("₱","No records for this period.");
 }
-function insightsPage(){
+function balanceReport551(weekly){
+ const period=insightWindow(weekly?'7d':insightPeriod),{start,end,label}=period;
+ const {rows}=balance550(),prior=rows.find(x=>x.date===shiftDays(start,-1));
+ const saved=rows.filter(x=>x.date>=start&&x.date<=end).reverse(),first=prior||saved[0],last=saved[saved.length-1];
+ const canCompare=last&&first.date!==last.date;
+ const dates=[];for(let d=start;d<=end;d=shiftDays(d,1))dates.push(d);
+ const filters=weekly?'':`<div class="f544-fast">${[['7d','Last 7 days'],['month','This month'],['previous','Last month']].map(([k,t])=>`<button class="btn btn-small" data-act="insight-period" data-value="${k}" aria-pressed="${insightPeriod===k}">${t}</button>`).join('')}</div>`;
+ const changes={};let prev=prior;
+ for(const entry of saved){changes[entry.date]=prev;prev=entry}
+ const items=dates.reverse().map(date=>{
+ const row=saved.find(x=>x.date===date),before=changes[date];
+ if(!row)return `<div class="line551 missing551"><span>${esc(shortDate(date))}</span><span>No entry</span><span>&mdash;</span></div>`;
+ return `<details><summary class="line551"><span>${esc(shortDate(date))}</span><b>${money(row.total)}</b><span>${before?difference550(row.total,before):'Start'}</span></summary><p>Cash ${money(row.cash)} &middot; GCash ${money(row.gcash)} &middot; Grab ${money(row.grab)}</p>${before?`<p>Change since ${esc(before.date)} (${money(before.total)})</p>`:''}</details>`
+ }).join('');
+ return `<section class="card card-pad report551"><span class="eyebrow">BALANCES / ${label}</span><h2>Money changes</h2>${filters}
+ <small>${esc(start)} &ndash; ${esc(end)} &middot; ${saved.length} of ${dates.length} days saved</small>
+ <div class="net551"><small>Balance change</small><strong>${canCompare?difference550(last.total,first):'&mdash;'}</strong>
+ <p>${canCompare?`${esc(first.date)} &middot; ${money(first.total)} &rarr; ${esc(last.date)} &middot; ${money(last.total)}`:last?`${money(last.total)} saved on ${esc(last.date)}. One more balance needed.`:'No balance saved for this period.'}</p></div>
+ <p class="small muted">Cash + GCash + Grab. Missing days are skipped. Each change compares two saved totals.</p>
+ <button class="btn btn-primary" data-act="nav" data-page="finance">Update today</button>
+ ${saved.length||weekly?`<div class="line551 labels551"><span>Date</span><span>Total</span><span>Change</span></div>${items}`:''}</section>`
+}
+function insightsPage(){return balanceReport551(false)+financeGroup('legacy-insights','Optional transaction reports',transactionInsights551())}
+function transactionInsights551(){
  const p=insightData(),positive=p.net>=0;
  const categories=insightGroupRows(p.expenseGroups,p.expense),sources=insightGroupRows(p.incomeGroups,p.income);
  return '<div class="welcome"><div><h2>Financial Insights</h2><p>See where your recorded money went. Based only on entries on this device.</p></div><button class="btn btn-primary" data-act="insight-export">↓ Export CSV</button></div>'
  +'<div class="insight-toolbar" role="group" aria-label="Financial review period">'+[["7d","Last 7 days"],["month","This month"],["previous","Last month"]].map(([k,v])=>'<button class="btn btn-filter btn-small" data-act="insight-period" data-value="'+k+'" aria-pressed="'+(insightPeriod===k)+'">'+v+'</button>').join("")+'</div>'
  +'<p class="small muted">Period: '+esc(shortDate(p.window.start))+" – "+esc(shortDate(p.window.end))+' · '+p.tx.length+' entries</p>'
- +'<div class="stats-grid insight-stats">'+stat("↗",money(p.income),"Recorded income","green")+stat("↘",money(p.expense),"Recorded expenses","red")+stat("≈",money(p.net),"Recorded net",positive?"green":"red")+stat("▤",p.tx.length,"Money records")+'</div>'
+ +'<div class="stats-grid insight-stats">'+stat("↗",money(p.income),"Recorded income","green")+stat("↘",money(p.expense),"Recorded expenses","red")+stat("≈",money(p.net),"Monthly net",positive?"green":"red")+stat("▤",p.tx.length,"Money records")+'</div>'
  +'<div class="insight-split"><section class="card card-pad"><div class="card-head"><h3>Expense categories</h3></div>'+categories+'</section><section class="card card-pad"><div class="card-head"><h3>Income sources</h3></div>'+sources+'</section></div>'
  +'<section class="card card-pad insight-summary"><h3>Weekly review notes</h3><p>Largest recorded expense: <strong>'+(p.expenseGroups.length?esc(p.expenseGroups[0][0])+" — "+money(p.expenseGroups[0][1]):"None")+'</strong></p><p>Recorded difference: <strong>'+money(p.net)+'</strong> (income minus recorded expenses).</p><p class="small muted">CSV includes individual transactions for the chosen period, including bills already paid and logged. Unpaid scheduled bills and separate manual savings entries are not included. Avoid double counting if another app or payout already deducts costs.</p></section>'
  +'<p class="note">These totals do not represent available cash, complete financial history, or verified bank balances. Records remain on your current device, unless you export them yourself.</p>';
@@ -218,6 +247,7 @@ function exportWeeklyMoneyCSV(){
  for(let i=0;i<7;i++){const day=shiftDays(start,i),tx=data.transactions.filter(t=>t&&t.date===day&&(t.type==="income"||t.type==="expense")&&Number.isFinite(Number(t.amount))&&Number(t.amount)>0),totals=financeTotals(tx),grab=grabDaySummary(day);table.push([day,totals.income.toFixed(2),totals.expense.toFixed(2),(totals.income-totals.expense).toFixed(2),grab.gross.toFixed(2),grab.fuel.toFixed(2),grab.other.toFixed(2),grab.net.toFixed(2)]);}
  const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n",blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="ENAL-OS-Weekly-Money-"+start+"-to-"+end+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify("Weekly money CSV downloaded. Keep it private.");
 }
+function exportDailyAccountsCSV(){const rows=[['Date','Grab app balance PHP','GCash balance PHP','Physical cash PHP','Total on hand PHP','Last updated'],...(Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.grab,x.gcash,x.cash,x.total,x.updatedAt||''])];const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');downloadText('ENAL-OS-daily-on-hand-'+localDate()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');notify('Daily on-hand CSV export requested.');}
 function exportCashHistoryCSV(){
  const history=Array.isArray(data.settings.cashOnHandHistory)?data.settings.cashOnHandHistory.filter(x=>x&&typeof x.date==='string'&&Number.isFinite(Number(x.amount))&&Number(x.amount)>=0):[];
  const table=[["Date","Time","Cash on hand PHP"],...history.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||''))).map(x=>[x.date,x.time||'',Number(x.amount).toFixed(2)])];
@@ -244,8 +274,61 @@ function dailyMoneyPanel(){
  +'<p class="small muted daily-money-note">'+recorded.length+' total money record(s) today, across all categories. Grab net is not available cash. Generic Fuel counts as Grab fuel; expenses should not be logged twice if already deducted from payouts. No automatic account connection.</p></section>';
 }
 /* ENAL OS V2.0 editable daily routines; local data only. */
+function days558(r){return Array.isArray(r.days558)&&r.days558.length?r.days558:[1,2,3,4,5,6,0]}
+function choices558(r){
+ const labels=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const cats=['Personal','VA Work','Health & Fitness'];
+ const current=r.category==='Health'?'Health & Fitness':r.category||'Personal';
+ return (cats.includes(current)?'':option(current,'Keep existing: '+current,current))+cats.map(c=>option(c,c,current)).join('')
+}
+function repeat558(r){
+ return `<fieldset class="days558"><legend>Repeat on</legend>${[1,2,3,4,5,6,0].map(day=>`<label><input name="weekday558" type="checkbox" value="${day}" ${days558(r).includes(day)?'checked':''}>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]}</label>`).join('')}</fieldset>`
+}
+function schedule559(r,day){
+ if(Array.isArray(r.schedule559)&&r.schedule559.length)return r.schedule559;
+ const created=new Date(r.createdAt),start=Number.isFinite(created.getTime())?localDate(created):day;
+ const first=data.routineChecks.filter(x=>x.routineId===r.id&&x.date<=day).map(x=>x.date).sort()[0];
+ return [{from:first&&first<start?first:start,active:r.active!==false,days:days558(r),estimated:true}]
+}
+function record559(prev,days,active){
+ const day=localDate(),history=prev?schedule559(prev,day).filter(x=>x.from<day):[];
+ return [...history,{from:day,days,active}]
+}
+function streak559(r,day,checked){
+ const history=schedule559(r,day),start=history[0].from,week=shiftDays(day,-6);
+ let streak=0,hit=0,due=0,live=true,idx=history.length-1,flags={},estimated=false;
+ for(let date=day;date>=start&&(live||date>=week);date=shiftDays(date,-1)){
+ while(idx>0&&history[idx].from>date)idx--;
+ const rule=history[idx],done=checked.has(date+'|'+r.id);
+ if(!done&&(!rule.active||!rule.days.includes(parseDate(date).getDay())))continue;
+ if(rule.estimated)estimated=true;
+ if(!done&&date===day){flags[date]='Pending';continue}
+ if(date>=week){due++;if(done)hit++;flags[date]=done?'Done':'Missed'}
+ if(!done)live=false;
+ if(live)streak++;
+ }
+ return {streak,hit,due,flags,estimated}
+}
+function markup559(s){
+ return `<small class="streak559"><b>${s.streak} in a row</b> &middot; ${s.due?`${Math.round(s.hit*100/s.due)}% (${s.hit}/${s.due})`:'No scored days'} &middot; 7 days${s.estimated?' *':''}</small>`
+}
+function habits558(){
+ const {day,list,doneIds,done}=routineToday(),other=data.routines.filter(r=>!list.includes(r));
+ const week=Array.from({length:7},(_,i)=>shiftDays(day,i-6));
+ const checked=new Set(data.routineChecks.map(x=>x.date+'|'+x.routineId));
+ const stats=new Map(data.routines.map(r=>[r,streak559(r,day,checked)]));
+ const label=r=>r.category==='Health'?'Health & Fitness':r.category||'Personal';
+ const dow=d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d];
+ const edit=r=>`<button class="btn btn-small" data-act="routine-edit" data-id="${esc(r.id)}">Edit</button>`;
+ const row=r=>`<div class="habit558"><button class="btn" data-act="routine-toggle" data-id="${esc(r.id)}" aria-pressed="${doneIds.has(r.id)}" aria-label="Check off ${esc(r.title)}">${doneIds.has(r.id)?'&#10003;':'&#9675;'}</button><div><b>${esc(r.title)}</b><small>${r.time?esc(r.time)+' &middot; ':''}${esc(label(r))}</small>${markup559(stats.get(r))}</div>${edit(r)}</div>`;
+ const history=data.routines.map(r=>`<div class="history558"><b>${esc(r.title)}</b><div>${week.map(date=>{const state=stats.get(r).flags[date]||'Off';return `<span title="${date} ${state}" aria-label="${date} ${state}" class="${state==='Done'?'yes558':state==='Missed'?'miss559':''}">${dow(parseDate(date).getDay())}<br>${{Done:'&#10003;',Missed:'&times;',Pending:'...',Off:'&ndash;'}[state]}</span>`}).join('')}</div></div>`).join('');
+ return `<section class="card habits558" data-day558="${day}"><div class="flex-between"><div><span class="eyebrow">DAILY ROUTINES</span><h3>${list.length?done+' of '+list.length+' done today':'Habits'}</h3></div><button class="btn btn-small" data-act="routine-new">+ Routine</button></div>
+ ${list.length?list.map(row).join(''):`<small>${other.length?'No routines scheduled today.':'Choose days and a time for your first habit.'}</small>`}
+ ${other.length?`<details><summary>Other days &amp; paused (${other.length})</summary>${other.map(r=>`<div class="habit558"><div>${esc(r.title)}<small>${r.active===false?'Paused':days558(r).map(dow).join(' ')}</small>${markup559(stats.get(r))}</div>${edit(r)}</div>`).join('')}</details>`:''}
+ ${history?`<details><summary>Last 7 days</summary><small>Streaks count consecutive scheduled days. The percentage covers the last 7 days. Today counts once checked. Rest and paused days are skipped.<br>&#10003; Done &middot; &times; Missed &middot; ... Pending &middot; &ndash; Off or before start${[...stats.values()].some(s=>s.estimated)?'<br>* Earlier schedules are estimated from the first available settings.':''}</small>${history}</details>`:''}</section>`
+}
 function routineToday(){
- const day=localDate(),list=data.routines.filter(r=>r.active!==false),doneIds=new Set(data.routineChecks.filter(x=>x.date===day).map(x=>x.routineId));
+ const day=localDate(),list=data.routines.filter(r=>r.active!==false&&days558(r).includes(parseDate(day).getDay())),doneIds=new Set(data.routineChecks.filter(x=>x.date===day).map(x=>x.routineId));
  list.sort((a,b)=>String(a.time||"99:99").localeCompare(String(b.time||"99:99"))||String(a.title||"").localeCompare(String(b.title||"")));
  return {day,list,doneIds,done:list.filter(x=>doneIds.has(x.id)).length};
 }
@@ -256,11 +339,11 @@ function routinePanel(){
 }
 function routineForm(entry){
  const r=entry||{title:"",time:"",category:"Personal",active:true};
- modal(entry?"Edit daily routine":"Add daily routine",'<form id="entity-form" data-entity="routine" data-id="'+esc(r.id||"")+'"><div class="input-group"><label class="input-label">Routine name *</label><input class="field" name="title" required maxlength="100" placeholder="e.g. Prayer and plan the day" value="'+esc(r.title)+'"></div><div class="form-grid"><div class="input-group"><label class="input-label">Preferred time (optional)</label><input class="field" type="time" name="time" value="'+esc(r.time||"")+'"></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">'+["Personal","Health","Grab","Finance","Project","Other"].map(v=>option(v,v,r.category)).join("")+'</select></div></div><div class="input-group"><label class="input-label">Status</label><select class="field" name="active">'+option("yes","Active",r.active===false?"no":"yes")+option("no","Paused",r.active===false?"no":"yes")+'</select></div><p class="small muted">You can pause a routine without losing past check-offs.</p>'+(entry?'<button class="btn btn-danger btn-small" type="button" data-act="routine-delete" data-id="'+esc(entry.id)+'">Delete routine</button>':"")+footer(entry?"Update routine":"Add routine")+'</form>');
+ modal(entry?"Edit daily routine":"Add daily routine",'<form id="entity-form" data-entity="routine" data-id="'+esc(r.id||"")+'"><div class="input-group"><label class="input-label">Routine name *</label><input class="field" name="title" required maxlength="100" placeholder="e.g. Prayer and plan the day" value="'+esc(r.title)+'"></div><div class="form-grid"><div class="input-group"><label class="input-label">Preferred time (optional)</label><input class="field" type="time" name="time" value="'+esc(r.time||"")+'"></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">'+choices558(r)+'</select></div></div>'+repeat558(r)+'<div class="input-group"><label class="input-label">Status</label><select class="field" name="active">'+option("yes","Active",r.active===false?"no":"yes")+option("no","Paused",r.active===false?"no":"yes")+'</select></div><p class="small muted">You can pause a routine without losing past check-offs.</p>'+(entry?'<button class="btn btn-danger btn-small" type="button" data-act="routine-delete" data-id="'+esc(entry.id)+'">Delete routine</button>':"")+footer(entry?"Update routine":"Add routine")+'</form>');
 }
 function routineToggle(rid){
  if(storageIssue)return notify("Stored data needs recovery; open Settings.");
- const entry=data.routines.find(x=>x.id===rid&&x.active!==false);if(!entry)return;
+ const entry=data.routines.find(x=>x.id===rid&&x.active!==false);if(!entry||!days558(entry).includes(new Date().getDay()))return;
  const day=localDate(),index=data.routineChecks.findIndex(x=>x.routineId===rid&&x.date===day);
  const previous=index>=0?data.routineChecks[index]:null;
  if(index>=0)data.routineChecks.splice(index,1);else data.routineChecks.push({id:id(),routineId:rid,date:day,completedAt:new Date().toISOString()});
@@ -325,13 +408,89 @@ function dailyReviewForm(){
  modal('Daily execution review','<form id="entity-form" data-entity="daily-review"><p class="small muted">'+esc(longDate(localDate()))+' Â· Keep answers short and honest.</p><div class="input-group"><label class="input-label">One win today</label><textarea class="field" name="win" maxlength="500" placeholder="What did I move forward?">'+esc(entry.win||'')+'</textarea></div><div class="input-group"><label class="input-label">What got in the way?</label><textarea class="field" name="blocker" maxlength="500" placeholder="What should I adjust?">'+esc(entry.blocker||'')+'</textarea></div><div class="input-group"><label class="input-label">First useful step tomorrow</label><textarea class="field" name="nextStep" maxlength="500" placeholder="Make the next action specific and small.">'+esc(entry.nextStep||'')+'</textarea></div><p class="small muted">This is a private planning note in local browser storage, not a cloud-synced journal.</p>'+footer('Save review')+'</form>');
 }
 function weeklyMiniPanel(){const w=weeklySummary();return '<section class="card upcoming-strip weekly-mini" id="weekly-mini"><div><strong>◷ Last 7 days — quick review</strong><p>'+w.routines+' routine check-offs · '+w.tasks+' tasks completed · '+money(w.net)+' recorded Grab net</p></div><button class="btn btn-small" data-act="nav" data-page="weekly">Open weekly review →</button></section>'}
+function weekScore548(today=localDate()){
+ const start=shiftDays(today,-((parseDate(today).getDay()+6)%7)),cal=data.settings.quota547?.calendar||{};
+ const goal=Math.max(0,Math.round((Number(data.settings.dailyGrabGoal)||0)*100)),days=Array.from({length:7},(_,i)=>{
+ const date=shiftDays(start,i),work=cal[date]??(i>=2),g=grabDaySummary(date);
+ return {date,work,net:date<=today?Math.round(g.net*100):0,name:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]}
+ });
+ const shifts=days.filter(x=>x.work),completed=shifts.filter(x=>x.date<today).length,remaining=shifts.length-completed;
+ const net=days.reduce((s,x)=>s+x.net,0),target=goal*shifts.length,gap=Math.max(0,target-net),pace=completed*goal,diff=net-pace;
+ const fmt=c=>money(c/100),pct=target?Math.max(0,Math.min(100,Math.floor(100*net/target))):0;
+ const status=!goal?'Set a target':!shifts.length?'No shifts planned':net>=target?'Goal reached':diff>0?'Ahead':diff<0?'Behind':!completed?'Week starting':'On track';
+ const message=!goal?'Set a daily net target to compare earnings.':!target?'Choose workdays in Finance.':!gap?'Weekly target covered.':!remaining?'No scheduled shifts left.':`${money(Math.ceil(gap/(100*remaining)))} more per remaining shift on average (${remaining}${shifts.some(x=>x.date===today)?', including today':''}).`;
+ return `<section id="week548" class="fund546"><div class="flex-between"><div><span class="eyebrow">GRAB / MON &ndash; SUN</span><h2>Weekly financial scorecard</h2><small>${esc(shortDate(start))} &ndash; ${esc(shortDate(days[6].date))}</small></div><strong class="${status==='Behind'?'behind548':''}">${status}</strong></div>
+ <div class="fund546-grid"><div>Recorded net<strong>${fmt(net)}</strong></div><div>Weekly target<strong>${target?fmt(target):'&mdash;'}</strong></div><div>Still needed<strong>${target?fmt(gap):'&mdash;'}</strong></div></div>
+ ${target?`<progress aria-label="Weekly target completion" max="100" value="${pct}"></progress><p>${pct}% covered &middot; ${fmt(goal)} net &times; ${shifts.length} shifts</p><p>Expected through yesterday: ${fmt(pace)}. ${diff?fmt(Math.abs(diff))+(diff<0?' behind':' ahead'):'On pace'} including today&rsquo;s logged net.</p>`:''}
+ <p>${message}</p><div class="days548">${days.map(x=>`<div ${x.date===today?'aria-current="date"':''}><b>${x.name}</b><small>${x.work?'Grab':'Off'}</small><span>${x.date>today?'&mdash;':fmt(x.net)}</span></div>`).join('')}</div>
+ <small>Uses saved quota dates, otherwise Wed&ndash;Sun. Off-day earnings count. Missing records count as zero. Net excludes fuel and other logged Grab costs.</small>
+ <div class="f544-fast"><button class="btn" data-act="edit-grab-goal">Daily net target</button><button class="btn" data-weekplan>Plan workdays</button></div></section>`
+}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-weekplan]'))return;financeOpen.add('optional');financeOpen.add('quota');setPage('finance');document.getElementById('fin-quota')?.scrollIntoView({block:'start',behavior:'instant'})});
+function productivity560(){
+ const today=localDate(),dates=Array.from({length:7},(_,i)=>shiftDays(today,i-6));
+ const checks=new Set(data.routineChecks.map(x=>x.date+'|'+x.routineId));
+ let estimated=false;
+ const cards=cats556.map(([key,label])=>{
+ const tasks=data.tasks.filter(t=>(t.project||'personal')===key),open=tasks.filter(t=>t.status!=='done');
+ const late=open.filter(t=>t.due&&t.due<today),due=open.filter(t=>t.due===today);
+ const finished=tasks.filter(t=>t.status==='done'&&t.completedAt&&Number.isFinite(Date.parse(t.completedAt))).map(t=>localDate(new Date(t.completedAt)));
+ const counts=dates.map(d=>finished.filter(x=>x===d).length);
+ let hit=0,total=0;
+ for(const r of data.routines){
+ if((r.category==='Health'?'Health & Fitness':r.category||'Personal')!==label)continue;
+ const s=streak559(r,today,checks);hit+=s.hit;total+=s.due;if(s.estimated&&s.due)estimated=true
+ }
+ return {key,label,open:open.length,late:late.length,due:due.length,counts,done:counts.reduce((a,b)=>a+b,0),hit,total}
+ });
+ const max=Math.max(1,...cards.flatMap(x=>x.counts));
+ const extra=data.tasks.filter(t=>!cats556.some(([key])=>(t.project||'personal')===key)).length;
+ return `<section class="product560"><span class="eyebrow">WEEKLY REVIEW</span><h2>Personal productivity</h2><p>${esc(shortDate(dates[0]))} &ndash; ${esc(shortDate(today))} &middot; Completed checklist tasks by day</p>
+ <div class="cards560">${cards.map(x=>`<article class="card card-pad"><h3>${esc(x.label)}</h3><strong>${x.done} completed</strong>
+ <div class="bars560">${x.counts.map((n,i)=>`<div title="${esc(shortDate(dates[i]))}"><span>${n}</span><i style="height:${Math.round(42*n/max)}px"></i><span>${['Su','Mo','Tu','We','Th','Fr','Sa'][parseDate(dates[i]).getDay()]}</span></div>`).join('')}</div>
+ <div class="stat560"><span>Routine consistency</span><b>${x.total?Math.round(x.hit/x.total*100)+'%':'&mdash;'}</b></div>
+ <small>${x.total?x.hit+' of '+x.total+' scheduled check-ins':'No scored check-ins yet'}</small>
+ <div class="stat560"><span>Open now</span><b>${x.open}</b></div><small>${x.due} due today &middot; ${x.late} overdue</small>
+ <button class="btn" data-open560="${x.key}">Open ${esc(x.label)} tasks</button></article>`).join('')}</div>
+ <details><summary>How these numbers work</summary><p>Completed tasks use the date you checked them off. Open counts include all deadlines. Daily Plan items are separate. Routine scores count scheduled check-ins across the last seven days. Pending check-ins today, paused days and days off are skipped.${estimated?' Earlier schedules are estimated from the first available settings.':''} Only the three categories above are included.</p></details>
+ ${extra?`<button class="btn btn-small" data-open560="">View all tasks including ${extra} in older categories</button>`:''}</section>`
+}
+function wire560(){
+ document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-open560]');if(!b)return;
+ filter556=b.dataset.open560;taskFilter=filter556?'open':'all';
+ if(!draft555.title)draft555.project=filter556||'personal';
+ setPage('tasks');document.getElementById('cat556')?.scrollIntoView({block:'center',behavior:'instant'})
+ })
+}
+wire560();
+let category561='';
+function nextActions561(){
+ const today=localDate(),end=shiftDays(today,7),rank={high:0,medium:1,low:2};
+ const open=data.tasks.filter(t=>t.status!=='done'&&(!category561||(t.project||'personal')===category561));
+ const sorted=items=>items.sort((a,b)=>byDate(a.due,b.due)||(rank[a.priority]??3)-(rank[b.priority]??3));
+ const groups=[
+  ['Overdue',sorted(open.filter(t=>t.due&&t.due<today)),'Review deadlines and reschedule if needed.'],
+  ['Due today',sorted(open.filter(t=>t.due===today)),'Choose what you can finish today.'],
+  ['Next 7 days',sorted(open.filter(t=>t.due>today&&t.due<=end)),'Upcoming deadlines through '+shortDate(end)+'.'],
+  ['No deadline',sorted(open.filter(t=>!t.due)),'Decide whether these need a date.']
+ ];
+ const renderGroup=([label,items,hint],i)=>`<section class="action-group561" data-group561="${i}"><h3>${label} <span>${items.length}</span></h3><p>${esc(hint)}</p>${items.length?items.slice(0,5).map(taskRow).join('')+(items.length>5?`<details><summary>Show ${items.length-5} more</summary>${items.slice(5).map(taskRow).join('')}</details>`:''):'<p class="muted">Nothing to review.</p>'}</section>`;
+ return `<section class="card card-pad actions561" id="actions561"><div class="flex-between"><div><span class="eyebrow">PLAN YOUR NEXT MOVE</span><h2>Weekly action list</h2></div><label>Category <select class="field" id="category561" aria-label="Filter weekly action list"><option value="">All categories</option>${catMenu556(category561)}</select></label></div><p class="small muted">Complete or edit checklist tasks here. No deadlines change automatically.</p><div class="action-grid561">${groups.map(renderGroup).join('')}</div><p class="small muted">Later deadlines are available in the full checklist. Daily Plan and habits remain separate.</p><button class="btn" data-open560="${esc(category561)}">Open full checklist</button></section>`
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='category561')return;
+ category561=e.target.value;const old=document.getElementById('actions561');
+ if(old){old.outerHTML=nextActions561();document.getElementById('category561')?.focus()}
+});
+
 function weeklyPage(){
  const w=weeklySummary(),max=Math.max(1,...w.days.map(d=>d.checkins));
  const bars=w.days.map(d=>'<div class="weekly-day"><div class="weekly-bar-track"><div class="weekly-bar" style="height:'+(d.checkins?Math.max(8,d.checkins/max*100):0)+'%"></div></div><span>'+esc(parseDate(d.date).toLocaleDateString("en-PH",{weekday:"short"}))+'</span><strong>'+d.checkins+'</strong></div>').join("");
  const rows=w.days.slice().reverse().map(d=>'<tr><td>'+esc(shortDate(d.date))+'</td><td>'+d.checkins+'</td><td>'+d.done+'</td><td class="'+(d.net<0?"money-negative":"money-positive")+'">'+money(d.net)+'</td></tr>').join("");
- return '<div class="welcome"><div><h2>Weekly Productivity Review</h2><p>Last seven days of your recorded routines, tasks, and Grab earnings.</p></div><button class="btn" data-act="nav" data-page="dashboard">Back to dashboard</button></div><p class="small muted">'+esc(shortDate(w.start))+" – "+esc(shortDate(w.end))+'</p>'
+ return productivity560()+goalsPanel569()+nextActions561()+balanceReport551(true)+financeGroup('score','Optional Grab scorecard (logged transactions)',weekScore548())+'<div class="welcome"><div><h2>Last 7 days</h2><p>Routine and task activity. Grab figures use separate transaction logs.</p></div><button class="btn" data-act="nav" data-page="dashboard">Back to dashboard</button></div><p class="small muted">'+esc(shortDate(w.start))+" – "+esc(shortDate(w.end))+'</p>'
  +'<div class="stats-grid weekly-metrics" id="weekly-metrics">'+stat("◎",w.routines,"Routine check-offs")+stat("☑",w.tasks,"Tasks completed")+stat("₱",money(w.net),"Recorded Grab net",w.net<0?"red":"green")+stat("◷",w.days.filter(d=>d.checkins>0).length+"/7","Days with check-offs")+'</div>'
- +'<div class="weekly-columns"><section class="card card-pad" id="weekly-chart"><div class="card-head"><h3>Routine activity</h3></div><div class="weekly-bars" aria-label="Routine check-offs by day">'+bars+'</div><p class="small muted">Saved check-offs per day, not a completion percentage.</p></section><section class="card card-pad"><div class="card-head"><h3>Grab breakdown</h3></div><div class="weekly-money"><div><span>Gross logged</span><strong>'+money(w.gross)+'</strong></div><div><span>Logged operating costs</span><strong>'+money(w.costs)+'</strong></div><div><span>Net recorded</span><strong>'+money(w.net)+'</strong></div></div><button class="btn btn-small" data-act="nav" data-page="finance">Finances →</button></section></div>'
+ +'<div class="weekly-columns"><section class="card card-pad" id="weekly-chart"><div class="card-head"><h3>Routine activity</h3></div><div class="weekly-bars" aria-label="Routine check-offs by day">'+bars+'</div><p class="small muted">Saved check-offs per day, not a completion percentage.</p></section><section class="card card-pad"><div class="card-head"><h3>Grab transaction logs</h3></div><div class="weekly-money"><div><span>Gross logged</span><strong>'+money(w.gross)+'</strong></div><div><span>Logged operating costs</span><strong>'+money(w.costs)+'</strong></div><div><span>Net recorded</span><strong>'+money(w.net)+'</strong></div></div><button class="btn btn-small" data-act="nav" data-page="finance">Finances →</button></section></div>'
  +'<section class="card card-pad weekly-detail"><h3>Daily breakdown</h3><div class="weekly-table-wrap"><table><thead><tr><th>Date</th><th>Routine checks</th><th>Tasks done</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'
  +'<p class="note">Read-only summary of locally recorded data. Older tasks without a completion timestamp are excluded. Editing or deleting routines can affect historic counts. Grab net is not a bank balance. No cloud sync or push reminders.</p>';
 }
@@ -339,33 +498,538 @@ function taskProgress(){const today=localDate();const todayTasks=data.tasks.filt
 function projectProgress(){const all=data.projectItems.length,done=data.projectItems.filter(p=>p.status==='done').length;return {all,done,pct:all?Math.round(done/all*100):0}}
 function cleanText(s){return esc(s).replace(/\n/g,'<br>')}
 function setPage(p){if(!NAV.some(([key])=>key===p))return;page=p;location.hash=p;render();window.scrollTo({top:0,behavior:'instant'});}
-function renderNav(){
- const sidebar=NAV.map(([key,icon,label])=>`<button class="nav-link ${page===key?"active":""}" data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':""}><span class="nav-icon">${icon}</span>${label}</button>`).join("");
- const mobile=[["dashboard","⌂","Home"],["tasks","☑","Tasks"],["finance","₱","Money"],["calendar","▦","Calendar"],["more","☰","More"]];
- const isOther=!mobile.some(([key])=>key===page);
- const bottom=mobile.map(([key,icon,label])=>{const active=key==="more"?isOther:page===key;return `<button type="button" class="mobile-nav-item ${active?"active":""}" data-act="${key==="more"?"more":"nav"}" ${key==="more"?"":'data-page="'+key+'"'} aria-label="${label}" ${active?'aria-current="page"':""}><span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`}).join("");
- $("#side-nav").innerHTML=sidebar;
- $("#bottom-nav").innerHTML=bottom;
+function mainSections(){
+ return [['dashboard','Home'],['tasks','Planner','focus','calendar'],['finance','Finance','savings','insights'],['weekly','Weekly Review'],['journal','Personal','ideas','motivation'],['settings','Settings']]
 }
-function render(){renderNav();$('#page-title').textContent=NAV.find(x=>x[0]===page)[2];$('#today-date').textContent=longDate(localDate());$('#page').innerHTML=({dashboard:dashboardPage,focus:focusPage,tasks:tasksPage,finance:financePage,insights:insightsPage,weekly:weeklyPage,savings:savingsPage,ideas:ideasPage,velora:veloraPage,calendar:calendarPage,journal:journalPage,motivation:motivationPage,settings:settingsPage})[page]();renderSaveStatus();}
+function sectionOf(key){return mainSections().find(([id,label,...others])=>id===key||others.includes(key))||[key,key]}
+function sectionLinks(){
+ const [id,label,...others]=sectionOf(page);
+ if(!others.length)return '';
+ return `<nav class="section-tabs" aria-label="${label}">${[id,...others].map(key=>`<button data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':''}>${NAV.find(x=>x[0]===key)[2]}</button>`).join('')}${id==='tasks'?'<button data-plan>Daily plan</button>':''}</nav>`
+}
+function renderNav(){
+ const current=sectionOf(page)[0];
+ const buttons=(list,desktop)=>list.map(([key,label])=>{
+ const active=key==='more'?['journal','settings'].includes(current):current===key;
+ const icon=navIcon572(key);
+ return `<button type="button" class="${desktop?'nav-link':'mobile-nav-item'} ${active?'active':''}" data-act="${key==='more'?'more':'nav'}" ${key==='more'?'':`data-page="${key}"`} ${active?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`
+ }).join('');
+ $('#side-nav').innerHTML=buttons(mainSections(),true);$('#more-button').innerHTML=navIcon572('more');
+ $('#bottom-nav').innerHTML=buttons([['dashboard','Home'],['tasks','Planner'],['finance','Money'],['weekly','Weekly'],['more','More']],false)
+}
+function navIcon572(key){
+ const paths={"dashboard":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","tasks":"<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"3\"/><path d=\"m8 9 1.5 1.5L12 8m2 2h2m-8 6 1.5 1.5L12 15m2 2h2\"/>","finance":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M3 9h18m-6 4h6v4h-6a2 2 0 0 1 0-4Z\"/>","weekly":"<path d=\"M4 20h16M6 16v-5m6 5V5m6 11V8\"/>","more":"<circle cx=\"5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"19\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/>","focus":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2\"/>","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 3v4m10-4v4M3 10h18m-13 4h3m2 0h3m-8 3h3\"/>","journal":"<path d=\"M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zm0 15h14M9 7h6m-6 4h6\"/>","ideas":"<path d=\"M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7\"/>","motivation":"<path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9Z\"/>","settings":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M10 3h4l.7 3 2 .9 2.7-1.5 2 3.4-2 2.4v2l2 2.4-2 3.4-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2-3.4 2-2.4v-2l-2-2.4 2-3.4 2.7 1.5 2-.9z\"/>","savings":"<path d=\"M4 11a8 8 0 0 1 15-3l2 1v5h-3l-1 4h-3v-2H9v2H6l-1-5H3v-2Z\"/><path d=\"M9 7h5m3 3h.01\"/>","insights":"<path d=\"m4 17 5-6 4 3 7-9m-5 0h5v5M4 21h16\"/>"};
+ return '<svg class="nav-svg572" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[key]||paths.more)+'</svg>'
+}
+function moreMenu(){
+ const groups=[['Planner',['focus','calendar']],['Money',['savings','insights']],['Personal',['journal','ideas','motivation']],['System',['settings']]];
+ modal('All sections',`<div class="menu572">${groups.map(([title,keys])=>`<section><h3>${title}</h3><div>${keys.map(key=>{const name=NAV.find(x=>x[0]===key)[2];return `<button type="button" class="menu-row572" data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':''}>${navIcon572(key)}<span>${esc(name)}</span><span aria-hidden="true" class="chevron572">&#8250;</span></button>`}).join('')}</div></section>`).join('')}</div>`)
+}
+
+function render(){applyAppearance573();renderNav();$('#page-title').textContent=NAV.find(x=>x[0]===page)[2];$('#today-date').textContent=longDate(localDate());$('#page').innerHTML=sectionLinks()+({dashboard:dashboardPage,focus:focusPage,tasks:tasksPage,finance:financePage,insights:insightsPage,weekly:weeklyPage,savings:savingsPage,ideas:ideasPage,velora:veloraPage,calendar:calendarPage,journal:journalPage,motivation:motivationPage,settings:settingsPage})[page]();renderSaveStatus();syncTimer575();if(page==="settings")inspectHealth577();}
 const stat=(icon,value,label,tone='')=>`<article class="card stat ${tone}"><div class="stat-icon">${icon}</div><div class="value">${value}</div><div class="label">${label}</div></article>`;
 const empty=(icon,msg)=>`<div class="empty"><span class="empty-emoji">${icon}</span>${msg}</div>`;
-function taskRow(t){return `<div class="row-item"><input aria-label="Complete ${esc(t.title)}" class="check" type="checkbox" data-act="toggle-task" data-id="${esc(t.id)}" ${t.status==='done'?'checked':''}><div class="main-info"><div class="item-title ${t.status==='done'?'completed':''}">${esc(t.title)}</div><div class="item-sub">${esc(t.project||'personal')} ${t.repeat&&t.repeat!=='none'?' • ↻ '+esc(t.repeat):''}${t.notes?' • '+esc(t.notes.slice(0,66)):''}</div></div><div class="item-actions">${t.status==='done'?'<span class="pill done">Done</span>':dueTag(t.due)}${t.status!=='done'&&t.priority==='high'?'<span class="pill high">High</span>':''}<button class="btn btn-small" data-act="edit-task" data-id="${esc(t.id)}" aria-label="Edit task">✎</button></div></div>`}
+function taskRow(t){return `<div class="row-item"><input aria-label="Complete ${esc(t.title)}" class="check" type="checkbox" data-act="toggle-task" data-id="${esc(t.id)}" ${t.status==='done'?'checked':''}><div class="main-info"><div class="item-title ${t.status==='done'?'completed':''}">${esc(t.title)}</div><div class="item-sub">${esc(catLabel556(t.project))} ${t.repeat&&t.repeat!=='none'?' • ↻ '+esc(t.repeat):''}${t.notes?' • '+esc(t.notes.slice(0,66)):''}</div></div><div class="item-actions">${t.status==='done'?'<span class="pill done">Done</span>':dueTag(t.due)}${t.status!=='done'&&t.priority==='high'?'<span class="pill high">High</span>':''}${quickDate562(t)}<button class="btn btn-small" data-act="edit-task" data-id="${esc(t.id)}" aria-label="Edit task">✎</button></div></div>`}
 function billRow(b,compact=false){const due=billNextDate(b);return `<div class="row-item"><div class="stat-icon" style="font-size:20px;flex-shrink:0">▣</div><div class="main-info"><div class="item-title">${esc(b.name)}</div><div class="item-sub">${esc(b.cycle==='monthly'?'Monthly':b.cycle==='weekly'?'Every week':`Every ${b.intervalDays} days`)} • ${money(b.amount)} • Due ${esc(shortDate(due))}</div></div><div class="item-actions">${dueTag(due)}${compact?'':`<button class="btn btn-small btn-primary" data-act="pay-bill" data-id="${esc(b.id)}">Pay</button><button class="btn btn-small" data-act="edit-bill" data-id="${esc(b.id)}">✎</button>`}</div></div>`}
-function focusPage(){
- const today=localDate(),open=openTasks().filter(t=>t.status!=='done').sort((a,b)=>(a.priority==='high'?0:a.priority==='medium'?1:2)-(b.priority==='high'?0:b.priority==='medium'?1:2)||byDate(a.due,b.due));
- const preferred=open.find(t=>t.id===data.settings.focusTaskId);
- const main=preferred||open[0]||null;
- const todays=data.tasks.filter(t=>t.due===today&&t.status!=='done').sort((a,b)=>(a.priority==='high'?0:a.priority==='medium'?1:2)-(b.priority==='high'?0:b.priority==='medium'?1:2)||String(a.title).localeCompare(String(b.title)));
- const completed=data.tasks.filter(t=>t.due===today&&t.status==='done').length;
- return '<div class="focus-mode-intro"><span class="eyebrow">ONE STEP AT A TIME</span><h2>Focus on what matters.</h2><p>Choose one main priority. Everything else can wait until you are ready.</p></div>'+
- '<section class="card focus-main-priority"><span class="eyebrow">YOUR MAIN PRIORITY · ONE TASK AT A TIME</span>'+(main?'<h3>'+esc(main.title)+'</h3><p>'+esc(main.notes||'Keep it simple. Start with the next small action.')+'</p><div class="focus-priority-actions"><button class="btn btn-primary" data-act="toggle-task" data-id="'+esc(main.id)+'">Mark complete</button><button class="btn" data-act="edit-task" data-id="'+esc(main.id)+'">Edit task</button></div>':'<h3>No main priority selected</h3><p>Add one small task to give your day a clear next step.</p><button class="btn btn-primary" data-act="new-task">+ Add a task</button>')+'</section>'+
- '<div class="focus-today-summary"><div><strong>'+todays.length+'</strong><span>open tasks today</span></div><div><strong>'+completed+'</strong><span>completed today</span></div><div><strong>'+(todays.length+completed?Math.round(completed*100/(todays.length+completed)):0)+'%</strong><span>today progress</span></div></div>'+
- '<div class="section-head"><h2 class="section-title">Today\u2019s short list</h2><button class="btn btn-small" data-act="new-task">+ Add task</button></div><section class="card list-card">'+(todays.length?todays.map(t=>'<div class="focus-task-row"><div class="focus-task-title"><strong>'+esc(t.title)+'</strong><span class="small muted">'+esc(t.priority||'medium')+' priority'+(t.due?' · '+esc(shortDate(t.due)):'')+'</span></div><div class="focus-task-actions"><button class="btn btn-small" data-act="focus-set" data-id="'+esc(t.id)+'">Make main</button><input aria-label="Complete '+esc(t.title)+'" class="check" type="checkbox" data-act="toggle-task" data-id="'+esc(t.id)+'"></div></div>').join(''):empty('✓','No open tasks due today. Nice—keep the day clear, or add one small next step.'))+'</section>'+
- dailyScorecardPanel()+dailyMoneyPanel()+dailyReviewPanel()+'<section class="card focus-reminder"><strong>Quick reminder</strong><p>Pick one task, work on it for 15–25 minutes, then take a short break. If you’re driving, check ENAL OS only when safely parked.</p></section><button class="btn" data-act="nav" data-page="tasks">View full checklist →</button>';
+function dashboard570(){
+ const s=focusState565(),g=goalState569(),r=routineToday(),t=taskProgress(),done=s.priorities.filter(x=>x.status==='done').length,active=g.rows.filter(x=>x.target>0),met=active.filter(x=>x.done>=x.target).length;
+ const todayMinutes=focusHistory568().filter(x=>x.date===s.day).reduce((n,x)=>n+x.minutes,0);
+ const overdue=s.due.filter(x=>x.due<s.day).length;
+ const metric=(label,value,hint)=>`<div><small>${label}</small><strong>${value}</strong><span>${hint}</span></div>`;
+ return `<section class="card overview570" id="overview570" data-day570="${s.day}"><div class="flex-between"><div><span class="eyebrow">TODAY / ${esc(shortDate(s.day))}</span><h3>Productivity overview</h3></div><button class="btn btn-small" data-act="nav" data-page="tasks">Plan day</button></div>
+ <div class="metrics570">${metric('Top priorities',done+'/'+s.priorities.length,s.priorities.length?'Selected tasks':'Choose your priorities')}${metric('Tasks due today',t.done+'/'+t.total,overdue+' overdue')}${metric('Habits',r.done+'/'+r.list.length,'Today')}${metric('Focus sessions',goalDuration569(todayMinutes),'Recorded today')}</div>
+ <div class="overview-grid570"><div class="next570"><span class="eyebrow">NEXT FOCUS</span><h4>${s.main?esc(s.main.title):'No immediate task'}</h4><p class="small muted">${s.main?esc(catLabel556(s.main.project)):'Choose a task when ready.'}</p><button class="btn btn-primary" data-act="nav" data-page="focus">Open focus mode</button></div>
+ <div class="week570"><div class="flex-between"><span class="eyebrow">WEEKLY GOALS</span><small>${active.length?met+'/'+active.length+' reached':'Optional'}</small></div>${g.rows.map(x=>`<div class="goal-mini570" data-mini570="${x.key}"><div><span>${esc(x.label)}</span><b>${goalDuration569(x.done)}${x.target?' / '+goalDuration569(x.target):''}</b></div>${x.target?`<progress max="${x.target}" value="${Math.min(x.done,x.target)}" aria-label="${esc(x.label)} goal progress"></progress>`:'<small>No target set</small>'}</div>`).join('')}<button class="btn btn-small" data-act="nav" data-page="weekly">Weekly review</button></div></div>
+ <p class="small muted">Focus totals use confirmed timer sessions, not verified work hours. Goals follow Monday to Sunday.</p></section>`
 }
-function dashboardPage(){const t=taskProgress(),ft=financeTotals(),bill=orderedBills(),open=openTasks().sort((a,b)=>byDate(a.due,b.due)).slice(0,5),p=projectProgress(),over=openTasks().filter(x=>x.due&&x.due<localDate()).length+bill.filter(x=>billNextDate(x)<localDate()).length;return `<div class="welcome"><div><h2>Good ${new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening'}, ${esc(data.settings.name||'Boss')} 👋</h2><p>Your daily mission control. Small steps, clear priorities.</p></div><button class="btn" data-act="go-calendar">▦ Calendar</button></div><section class="card focus-card"><div class="focus-heading"><div><span class="eyebrow">TODAY'S FOCUS</span><h3>Your top priorities</h3><p>Start with urgent and high-priority tasks. Mark one done to move forward.</p></div><button class="btn btn-primary btn-small" data-act="new-priority">＋ Priority</button></div><div class="focus-items">${focusTasks().length?focusTasks().map(taskRow).join(''):empty('☑','No urgent tasks right now. Add a top priority for today.')}</div></section>${routinePanel()}${dailyScorecardPanel()}${dailyReviewPanel()}${dailyReviewHistoryPanel()}${weeklyReflectionInsightsPanel()}${weeklyMiniPanel()}${dailyMoneyPanel()}${saveReviewPanel()}<div class="stats-grid">${stat('☑',`${t.done}/${t.total}`,'Tasks due today')}${stat('↗',money(ft.income),'Income recorded this month','green')}${stat('↘',money(ft.expense),'Expenses recorded this month','red')}${stat('◷',over,'Overdue tasks & bills',over?'amber':'green')}</div><div class="section-head"><h2 class="section-title">Today at a glance</h2></div><div class="cols-2"><section class="card card-pad"><div class="card-head"><h3>☑ Priority checklist</h3><button class="btn btn-ghost" data-act="nav" data-page="tasks">All tasks →</button></div>${open.length?open.map(taskRow).join(''):empty('☑','Your checklist is clear. Add your first task to get started.')}<button class="btn btn-primary" style="margin-top:14px" data-act="new-task">＋ Add task</button></section><div style="display:grid;gap:16px"><section class="card card-pad"><div class="card-head"><h3>₱ Next payments</h3><button class="btn btn-ghost" data-act="nav" data-page="finance">View bills →</button></div>${bill.length?bill.slice(0,3).map(b=>billRow(b,true)).join(''):empty('₱','No bills yet. Add due dates so nothing slips.')}</section><section class="card panel-hero"><h3>◈ Velora game plan</h3><p>${esc(data.strategy.focus||'Define your current focus.')}</p><div class="flex-between"><span class="small">${p.done} of ${p.all} milestones completed</span><strong>${p.pct}%</strong></div><div class="meter" style="margin:10px 0 14px"><div style="width:${p.pct}%"></div></div><button class="btn" data-act="nav" data-page="velora">Open project board →</button></section></div></div><section class="card upcoming-strip"><div><strong>▣ Bills due in next 7 days</strong><p>${weekBillSummary().upcoming.length} projected payments • ${money(weekBillSummary().dueAmount)} expected</p></div><div class="upcoming-end">${weekBillSummary().overdue.length?`<span class="pill overdue">${weekBillSummary().overdue.length} overdue bill(s)</span>`:'<span class="pill done">No overdue bills</span>'}<button class="btn btn-small" data-act="nav" data-page="finance">View payments →</button></div></section>${budgetMiniPanel()}${savingsMiniPanel()}${insightsMiniPanel()}<div class="section-head"><h2 class="section-title">Quick capture</h2></div><div class="quick-grid" style="max-width:620px"><button class="btn" data-act="new-transaction">₱ Record money</button><button class="btn" data-act="new-idea">✦ Capture idea</button><button class="btn" data-act="new-bill">▣ Add bill</button><button class="btn" data-act="new-project">◈ Velora action</button></div><p class="note" style="margin-top:21px">🔒 <strong>Privacy:</strong> This version saves information in this browser only. Export backups regularly under Settings. It does not sync between devices.</p>`}
-function tasksPage(){let tasks=[...data.tasks];if(taskFilter==='open')tasks=tasks.filter(x=>x.status!=='done');else if(taskFilter==='today')tasks=tasks.filter(x=>x.due===localDate());else if(taskFilter==='overdue')tasks=tasks.filter(x=>x.status!=='done'&&x.due&&x.due<localDate());else if(taskFilter==='done')tasks=tasks.filter(x=>x.status==='done');tasks.sort((a,b)=>byDate(a.due,b.due));return `<div class="welcome"><div><h2>Ultimate Checklist</h2><p>Plan the day, pick priorities, and track your wins.</p></div><button class="btn btn-primary" data-act="new-task">＋ New task</button></div><div class="toolbar"><input class="field" id="task-search" type="search" placeholder="Search tasks..." aria-label="Search tasks"><div class="section-actions">${[['open','Open'],['today','Today'],['overdue','Overdue'],['done','Done'],['all','All']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="task-filter" data-value="${k}" aria-pressed="${taskFilter===k}">${v}</button>`).join('')}</div></div><div class="card list-card" id="task-results">${tasks.length?tasks.map(taskRow).join(''):empty('☑','Nothing in this view. Add a task or try another filter.')}</div><p class="note" style="margin-top:15px">↻ Repeating tasks automatically generate the next checklist item when you mark one complete.</p>`}
+
+function goalMinutes569(){
+ const raw=data.settings.goals569||{};
+ return Object.fromEntries(cats556.map(([k])=>[k,Number.isInteger(raw[k])&&raw[k]>=0&&raw[k]<=10080?raw[k]:0]))
+}
+function goalDuration569(n){return n>=60?Math.floor(n/60)+'h'+(n%60?' '+n%60+'m':''):n+'m'}
+function goalState569(){
+ const today=localDate(),start=shiftDays(today,-((parseDate(today).getDay()+6)%7)),end=shiftDays(start,6),goals=goalMinutes569(),seen=new Set();
+ const sessions=focusHistory568().filter(x=>{if(x.date<start||x.date>today||seen.has(x.id))return false;seen.add(x.id);return true});
+ return {today,start,end,rows:cats556.map(([key,label])=>({key,label,target:goals[key],done:sessions.filter(x=>x.category===key).reduce((sum,x)=>sum+x.minutes,0)}))}
+}
+function goalsPanel569(){
+ const s=goalState569(),active=s.rows.filter(r=>r.target>0),met=active.filter(r=>r.done>=r.target).length;
+ return `<section class="card goals569" id="goals569" data-week569="${s.start}"><div class="flex-between"><div><span class="eyebrow">MONDAY &ndash; SUNDAY / ${esc(shortDate(s.start))} &ndash; ${esc(shortDate(s.end))}</span><h3>Weekly focus goals</h3></div><button class="btn btn-small" data-edit569>${active.length?'Edit goals':'Set goals'}</button></div><p class="small muted">${active.length?met+' of '+active.length+' targets reached':'Choose your own weekly focus targets.'}</p><div class="goal-list569">${s.rows.map(r=>{const pct=r.target?Math.floor(r.done/r.target*100):0;return `<div class="goal-row569" data-category569="${r.key}"><div class="flex-between"><b>${esc(r.label)}</b><strong>${goalDuration569(r.done)}${r.target?' / '+goalDuration569(r.target):''}</strong></div>${r.target?`<progress aria-label="${esc(r.label)} weekly goal progress" max="${r.target}" value="${Math.min(r.done,r.target)}"></progress><small>${pct}% &middot; ${r.done>=r.target?'Goal reached':goalDuration569(r.target-r.done)+' remaining'}</small>`:'<small>No target set</small>'}</div>`}).join('')}</div><p class="small muted">Targets repeat each Monday; progress counts confirmed full timer sessions recorded this week only. Edit targets anytime. No tasks or sessions are changed.</p></section>`
+}
+function editGoals569(){
+ const goals=goalMinutes569(),d=document.createElement('dialog');d.className='va-modal goal-modal569';d.setAttribute('aria-labelledby','goal-title569');
+ d.innerHTML=`<form><h2 id="goal-title569">Set weekly focus goals</h2><p>Enter hours per week in 15-minute increments. Zero means no target.</p>${cats556.map(([k,label])=>`<label>${esc(label)} (hours)<input name="${k}" type="number" min="0" max="168" step="0.25" required value="${goals[k]/60}"></label>`).join('')}<p class="small muted" role="status">Choose realistic goals for your schedule.</p><div class="bar549"><button type="button" class="btn" data-cancel569>Cancel</button><button class="btn btn-primary" type="submit">Save goals</button></div></form>`;
+ const f=d.querySelector('form'),status=d.querySelector('[role=status]');
+ d.querySelector('[data-cancel569]').onclick=()=>d.close();
+ f.onsubmit=e=>{e.preventDefault();const next={};for(const [k] of cats556){const n=f.elements[k].valueAsNumber*60;if(!Number.isInteger(n)||n<0||n>10080||n%15){status.textContent='Use valid hours in quarter-hour increments.';return}next[k]=n}
+ if(Object.values(next).reduce((a,b)=>a+b,0)>10080){status.textContent='Combined goals cannot exceed 168 hours per week.';return}
+ const old=data.settings.goals569;data.settings.goals569=next;if(!save()){if(old===undefined)delete data.settings.goals569;else data.settings.goals569=old;status.textContent='Could not save. No goals changed.';return}d.close();render();notify('Weekly focus goals saved.')};
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-edit569]'))editGoals569()});
+
+function focusHistory568(){
+ const raw=data.settings.focusHistory568;
+ return Array.isArray(raw)?raw.filter(x=>x&&typeof x.id==='string'&&[15,25,45].includes(x.minutes)&&typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&typeof x.title==='string').slice(-1000):[]
+}
+function finishFocus568(v){
+ if(!v||remaining566(v)>0)return;
+ const t=data.tasks.find(x=>x.id===v.taskId),now=new Date(),sessionId=v.sessionId||id(),date=localDate(now);
+ const history=focusHistory568(),previous=data.settings.focusHistory568,old=data.settings.timer566;
+ if(!history.some(x=>x.id===sessionId))history.push({id:sessionId,taskId:v.taskId,title:String(v.taskTitle||t?.title||'Previous task').slice(0,140),category:String(v.category||t?.project||'other'),minutes:v.minutes,date,recordedAt:now.toISOString()});
+ data.settings.focusHistory568=history.slice(-1000);delete data.settings.timer566;
+ if(!save()){if(previous===undefined)delete data.settings.focusHistory568;else data.settings.focusHistory568=previous;data.settings.timer566=old;return}
+ render();notify('Focus session recorded.')
+}
+let historyFilter568='';
+function historyPanel568(){
+ const today=localDate(),start=shiftDays(today,-6),all=focusHistory568(),week=all.filter(x=>x.date>=start&&x.date<=today),todayRows=week.filter(x=>x.date===today);
+ const minutes=items=>items.reduce((sum,x)=>sum+x.minutes,0);
+ const duration=n=>n>=60?Math.floor(n/60)+'h '+(n%60?n%60+'m':''):n+'m';
+ const categories=[...cats556,['other','Other']];
+ const category=x=>cats556.some(([k])=>k===x.category)?x.category:'other';
+ const rows=all.filter(x=>!historyFilter568||category(x)===historyFilter568).slice().reverse().slice(0,10);
+ return `<section class="card history568" id="history568"><div class="flex-between"><div><span class="eyebrow">FOCUS ACTIVITY</span><h3>Focus session history</h3></div><span class="pill">${week.length} sessions / 7 days</span></div>
+ <div class="history-metrics568"><div><small>Today</small><strong>${duration(minutes(todayRows))}</strong></div><div><small>Last 7 days</small><strong>${duration(minutes(week))}</strong></div></div>
+ <div class="category568">${categories.map(([k,label])=>{const n=minutes(week.filter(x=>category(x)===k));return `<div><span>${esc(label)}</span><b>${duration(n)}</b><progress max="${minutes(week)||1}" value="${n}" aria-label="${esc(label)} share of recorded session minutes"></progress></div>`}).join('')}</div>
+ <details class="history-list568"><summary>Recent sessions (${all.length} saved)</summary><label>Category <select class="field" id="history-filter568"><option value="">All categories</option>${categories.map(x=>option(...x,historyFilter568)).join('')}</select></label><div>${rows.length?rows.map(x=>`<article><div><b>${esc(x.title)}</b><small>${esc(categories.find(([k])=>k===category(x))[1])} &middot; ${esc(shortDate(x.date))}</small></div><strong>${x.minutes} min</strong></article>`).join(''):'<p class="small muted">No recorded sessions in this view.</p>'}</div></details>
+ <p class="small muted">Records only full timers you confirm with Finish session. Dates use the confirmation day. Timer time can include time away from the app; it is not verified work time. Reset sessions are excluded. Keeps the latest 1,000 records locally.</p></section>`
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='history-filter568')return;historyFilter568=e.target.value;
+ const el=document.getElementById('history568');if(el){el.outerHTML=historyPanel568();document.querySelector('.history-list568').open=true;document.getElementById('history-filter568')?.focus()}
+});
+
+function timerState566(){
+ const v=data.settings.timer566;
+ if(!v||typeof v!=='object'||![15,25,45].includes(v.minutes)||typeof v.taskId!=='string'||!['running','paused'].includes(v.status))return null;
+ if(v.status==='running'&&!Number.isFinite(v.endAt))return null;
+ if(v.status==='paused'&&(!Number.isFinite(v.remaining)||v.remaining<0||v.remaining>v.minutes*60000))return null;
+ return v
+}
+function remaining566(v,now=Date.now()){
+ return Math.max(0,Math.min(v.minutes*60000,v.status==='running'?v.endAt-now:v.remaining))
+}
+function timerText566(ms){const seconds=Math.ceil(ms/1000);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
+function timer566(){
+ const v=timerState566(),t=focusState565().main,left=v?remaining566(v):0,finished=v&&left===0;
+ const task=v?data.tasks.find(x=>x.id===v.taskId):t;
+ return `<section id="timer566" class="card timer566" data-state566="${finished?'finished':v?.status||'idle'}"><div class="flex-between"><div><span class="eyebrow">OPTIONAL FOCUS SESSION</span><h3>Focus timer</h3></div><span class="pill" data-timer-status566>${finished?'Session finished':v?.status==='running'?'Running':v?'Paused':'Ready'}</span></div>
+ ${v?`<p class="small muted">Session task: ${esc(v.taskTitle||task?.title||'Previous task')}</p><div class="clock566" role="timer" aria-label="Time remaining" data-clock566>${timerText566(left)}</div><progress max="${v.minutes*60000}" value="${v.minutes*60000-left}" aria-label="Session elapsed" data-progress566></progress><div class="timer-actions566">${finished?'<button class="btn btn-primary" data-reset566>Finish session</button>':`<button class="btn btn-primary" data-toggle566>${v.status==='running'?'Pause':'Resume'}</button><button class="btn" data-reset566>Reset timer</button>`}</div>${t?.id!==v.taskId?'<p class="small muted">This session stays linked to its original task even if your focus changes.</p>':''}`:`<p class="small muted">${t?'Choose a session length for your current focus task.':'Choose an open focus task first.'}</p><div class="timer-actions566">${[15,25,45].map(n=>`<button class="btn" data-start566="${n}" ${t?'':'disabled'}>${n} min</button>`).join('')}</div>`}
+ <p class="small muted">The timer uses real elapsed time, including while the app is closed. No background alarm or automatic task completion. Use only while safely parked.</p></section>`
+}
+function saveTimer566(next){
+ const old=data.settings.timer566;
+ if(next)data.settings.timer566=next;else delete data.settings.timer566;
+ if(!save()){if(old===undefined)delete data.settings.timer566;else data.settings.timer566=old;return false}
+ render();return true
+}
+function tick566(){
+ const el=document.getElementById('timer566'),v=timerState566();if(!el||!v)return;
+ const left=remaining566(v),state=left===0?'finished':v.status;
+ if(el.dataset.state566!==state){el.outerHTML=timer566();return}
+ const clock=el.querySelector('[data-clock566]'),progress=el.querySelector('[data-progress566]');
+ if(clock)clock.textContent=timerText566(left);if(progress)progress.value=v.minutes*60000-left
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-start566],[data-toggle566],[data-reset566]');if(!b)return;
+ const v=timerState566();
+ if('start566'in b.dataset){const minutes=Number(b.dataset.start566),t=focusState565().main;if(v||!t||![15,25,45].includes(minutes))return;saveTimer566({minutes,taskId:t.id,sessionId:id(),taskTitle:t.title,category:t.project||'personal',status:'running',endAt:Date.now()+minutes*60000});return}
+ if(!v)return;
+ if('reset566'in b.dataset){if(remaining566(v)===0)return finishFocus568(v);if(!confirm('Reset this focus session?'))return;saveTimer566(null);return}
+ const left=remaining566(v);if(!left){tick566();return}
+ if(v.status==='running')saveTimer566({...v,status:'paused',remaining:left,endAt:null});else saveTimer566({...v,status:'running',endAt:Date.now()+left,remaining:null})
+});
+let timerWake575=null;
+function syncTimer575(){
+ if(timerWake575!==null){clearInterval(timerWake575);timerWake575=null}
+ if(document.hidden||!document.getElementById('timer566'))return;
+ tick566();
+ const v=timerState566();
+ if(v?.status==='running'&&remaining566(v)>0)timerWake575=setInterval(()=>{tick566();const current=timerState566();if(!current||current.status!=='running'||remaining566(current)===0){clearInterval(timerWake575);timerWake575=null}},1000)
+}
+window.addEventListener('focus',syncTimer575);document.addEventListener('visibilitychange',syncTimer575);
+
+
+function focusState565(){
+ const day=localDate(),open=data.tasks.filter(t=>t.status!=='done'),priorities=chosen557(),rank={high:0,medium:1,low:2};
+ const sorted=[...open].sort((a,b)=>(rank[a.priority]??3)-(rank[b.priority]??3)||byDate(a.due,b.due));
+ const due=sorted.filter(t=>t.due&&t.due<=day),undated=sorted.filter(t=>!t.due);
+ const manual=open.find(t=>t.id===data.settings.focusTaskId);
+ const main=manual||priorities.find(t=>t.status!=='done')||due[0]||undated[0]||null;
+ return {day,open,priorities,sorted,due,main,manual}
+}
+function focusPage(){
+ const s=focusState565(),t=s.main,completed=s.priorities.filter(x=>x.status==='done').length,source=s.manual?'Your selected task':s.priorities.includes(t)?'Today’s Top 3':t?.due?'Due or overdue task':'Undated task';
+ return `<div class="focus565"><header class="focus-mode-intro"><span class="eyebrow">ONE STEP AT A TIME / ${esc(shortDate(s.day))}</span><h2>Focus on one task.</h2><p>Finish one thing before moving to the next.</p></header>
+ <section class="card focus-main-priority main565" id="main565"><span class="eyebrow">CURRENT FOCUS</span>
+ ${t?`<div class="tags565"><span class="pill">${esc(catLabel556(t.project))}</span>${dueTag(t.due)}<span class="pill">${esc(source)}</span></div><h3>${esc(t.title)}</h3><p>${esc(t.notes||'Start with the next small action.')}</p><div class="focus-priority-actions"><button class="btn btn-primary" data-act="toggle-task" data-id="${esc(t.id)}">Mark complete</button><button class="btn" data-switch565>Switch task</button><button class="btn btn-small" data-act="edit-task" data-id="${esc(t.id)}">Edit</button></div>`:`<h3>No immediate task</h3><p>No open priority, due task or undated task. Choose a future task if you want to work ahead.</p><div class="focus-priority-actions"><button class="btn btn-primary" data-act="new-task">+ New task</button>${s.open.length?'<button class="btn" data-switch565>Choose task</button>':''}</div>`}
+ ${s.manual?'<button class="btn btn-ghost" data-auto565>Return to suggested focus</button>':''}</section>
+ ${timer566()}${goalsPanel569()}${historyPanel568()}
+ <div class="focus-today-summary"><div><strong>${completed}/${s.priorities.length}</strong><span>Top priorities done</span></div><div><strong>${s.due.length}</strong><span>Open due or overdue</span></div><div><strong>${s.open.length}</strong><span>All open tasks</span></div></div>
+ <details class="card card-pad queue565"><summary>View Top 3 priorities <span>${completed}/${s.priorities.length}</span></summary>${s.priorities.length?s.priorities.map(x=>taskRow(x)).join(''):'<p class="small muted">No priorities chosen today.</p>'}<button class="btn btn-small" data-pick557>Choose priorities</button></details>
+ <div class="focus-links565"><button class="btn" data-act="nav" data-page="tasks">Full checklist</button><button class="btn" data-act="nav" data-page="finance">Money tracker</button></div>
+ <p class="small muted">Focus changes do not change deadlines. Complete tasks only when finished. Use the app while safely parked.</p></div>`
+}
+function switch565(){
+ const s=focusState565(),d=document.createElement('dialog');
+ d.className='va-modal switch565';d.setAttribute('aria-labelledby','switch-title565');
+ d.innerHTML='<h2 id="switch-title565">Choose one task</h2><p>Choose any open checklist task, including future deadlines.</p><input type="search" placeholder="Search task or category" aria-label="Search focus tasks"><div class="switch-list565"></div><button class="btn" type="button" data-cancel565>Cancel</button>';
+ const input=d.querySelector('input'),list=d.querySelector('.switch-list565');
+ const draw=()=>{const q=input.value.trim().toLowerCase();list.innerHTML=s.sorted.filter(t=>(t.title+' '+catLabel556(t.project)).toLowerCase().includes(q)).map(t=>`<button type="button" data-choose565="${esc(t.id)}">${esc(t.title)}<small>${esc(catLabel556(t.project))} &middot; ${t.due?esc(shortDate(t.due)):'No deadline'}${t.id===s.main?.id?' &middot; Current focus':''}</small></button>`).join('')||'<p>No matching open tasks.</p>'};
+ input.oninput=draw;d.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('cancel565'in b.dataset)return d.close();if(!('choose565'in b.dataset))return;const t=data.tasks.find(t=>t.id===b.dataset.choose565&&t.status!=='done');if(!t){draw();return}const old=data.settings.focusTaskId;data.settings.focusTaskId=t.id;if(!save()){if(old===undefined)delete data.settings.focusTaskId;else data.settings.focusTaskId=old;return}d.close();render();notify('Focus task updated.')};d.onclose=()=>d.remove();document.body.append(d);draw();d.showModal()
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-switch565]'))return switch565();if(!e.target.closest('[data-auto565]'))return;const old=data.settings.focusTaskId;delete data.settings.focusTaskId;if(!save()){data.settings.focusTaskId=old;return}render();notify('Using suggested focus.')});
+
+function dashboardPage(){const t=taskProgress(),ft=financeTotals(),bill=orderedBills(),open=openTasks().sort((a,b)=>byDate(a.due,b.due)).slice(0,5),p=projectProgress(),over=openTasks().filter(x=>x.due&&x.due<localDate()).length+bill.filter(x=>billNextDate(x)<localDate()).length;return `<div class="welcome"><div><h2>Good ${new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening'}, ${esc(data.settings.name||'Boss')} 👋</h2><p>Your daily mission control. Small steps, clear priorities.</p></div><button class="btn" data-act="go-calendar">▦ Calendar</button></div><section class="card focus-card"><div class="focus-heading"><div><span class="eyebrow">TODAY'S FOCUS</span><h3>Your top priorities</h3><p>Start with urgent and high-priority tasks. Mark one done to move forward.</p></div><button class="btn btn-primary btn-small" data-act="new-priority">＋ Priority</button></div><div class="focus-items">${focusTasks().length?focusTasks().map(taskRow).join(''):empty('☑','No urgent tasks right now. Add a top priority for today.')}</div></section>${routinePanel()}${dailyScorecardPanel()}${dailyReviewPanel()}${dailyReviewHistoryPanel()}${weeklyReflectionInsightsPanel()}${weeklyMiniPanel()}${dailyMoneyPanel()}${saveReviewPanel()}<div class="stats-grid">${stat('☑',`${t.done}/${t.total}`,'Tasks due today')}${stat('↗',money(ft.income),'Income recorded this month','green')}${stat('↘',money(ft.expense),'Expenses recorded this month','red')}${stat('◷',over,'Overdue tasks & bills',over?'amber':'green')}</div><div class="section-head"><h2 class="section-title">Today at a glance</h2></div><div class="cols-2"><section class="card card-pad"><div class="card-head"><h3>☑ Priority checklist</h3><button class="btn btn-ghost" data-act="nav" data-page="tasks">All tasks →</button></div>${open.length?open.map(taskRow).join(''):empty('☑','Your checklist is clear. Add your first task to get started.')}<button class="btn btn-primary" style="margin-top:14px" data-act="new-task">＋ Add task</button></section><div style="display:grid;gap:16px"><section class="card card-pad"><div class="card-head"><h3>₱ Next payments</h3><button class="btn btn-ghost" data-act="nav" data-page="finance">View bills →</button></div>${bill.length?bill.slice(0,3).map(b=>billRow(b,true)).join(''):empty('₱','No bills yet. Add due dates so nothing slips.')}</section><section class="card panel-hero"><h3>◈ Velora game plan</h3><p>${esc(data.strategy.focus||'Define your current focus.')}</p><div class="flex-between"><span class="small">${p.done} of ${p.all} milestones completed</span><strong>${p.pct}%</strong></div><div class="meter" style="margin:10px 0 14px"><div style="width:${p.pct}%"></div></div></section></div></div><section class="card upcoming-strip"><div><strong>▣ Bills due in next 7 days</strong><p>${weekBillSummary().upcoming.length} projected payments • ${money(weekBillSummary().dueAmount)} expected</p></div><div class="upcoming-end">${weekBillSummary().overdue.length?`<span class="pill overdue">${weekBillSummary().overdue.length} overdue bill(s)</span>`:'<span class="pill done">No overdue bills</span>'}<button class="btn btn-small" data-act="nav" data-page="finance">View payments →</button></div></section>${budgetMiniPanel()}${savingsMiniPanel()}${insightsMiniPanel()}<div class="section-head"><h2 class="section-title">Quick capture</h2></div><div class="quick-grid" style="max-width:620px"><button class="btn" data-act="new-transaction">₱ Record money</button><button class="btn" data-act="new-idea">✦ Capture idea</button><button class="btn" data-act="new-bill">▣ Add bill</button></div><p class="note" style="margin-top:21px">🔒 <strong>Privacy:</strong> This version saves information in this browser only. Export backups regularly under Settings. It does not sync between devices.</p>`}
+const cats556=[['personal','Personal'],['va','VA Work'],['health','Health & Fitness']];
+let filter556='';
+function catLabel556(key){return cats556.find(x=>x[0]===key)?.[1]||key||'Personal'}
+function catMenu556(key){return cats556.map(x=>option(...x,key)).join('')}
+let draft555={title:'',when:'0',high:false};
+function chosen557(){
+ const p=data.settings.priority557;
+ return p?.date===localDate()&&Array.isArray(p.ids)?[...new Set(p.ids)].map(k=>data.tasks.find(t=>t.id===k)).filter(Boolean).slice(0,3):[]
+}
+function panel557(){
+ const list=chosen557();
+ return `<section class="top557 card" data-date557="${localDate()}"><div class="flex-between"><div><span class="eyebrow">TODAY / ${esc(shortDate(localDate()))}</span><h3>Top 3 priorities</h3></div><button class="btn btn-small" data-pick557>${list.length?'Change priorities':'Choose tasks'}</button></div>
+ ${list.length?list.map((t,i)=>`<label><input class="check" type="checkbox" data-act="toggle-task" data-id="${esc(t.id)}" ${t.status==='done'?'checked':''}><span class="rank557">${i+1}</span><span class="${t.status==='done'?'completed':''}">${esc(t.title)}<small>${esc(catLabel556(t.project))}</small></span></label>`).join('')+`<small>${list.filter(t=>t.status==='done').length} of ${list.length} done</small>`:'<small>Choose up to three checklist tasks for today.</small>'}</section>`
+}
+function pick557(){
+ const date=localDate(),selected=chosen557(),available=data.tasks.filter(t=>t.status!=='done'||selected.includes(t)).sort((a,b)=>byDate(a.due,b.due));
+ const d=document.createElement('dialog');d.className='va-modal pick557';
+ d.innerHTML=`<h2>Today's priorities</h2><p>Choose up to three tasks in order. Your list resets tomorrow. Task deadlines stay the same.</p><div class="picked557"></div><input class="field" type="search" placeholder="Find a task or category" aria-label="Find a task or category"><div class="options557"></div><p role="status"></p><div class="bar549"><button class="btn" data-cancel557>Cancel</button><button class="btn btn-primary" data-save557>Save</button></div>`;
+ const search=d.querySelector('input'),notice=d.querySelector('[role=status]');
+ function draw(){
+ const q=search.value.toLowerCase().trim();
+ d.querySelector('.picked557').innerHTML=selected.map((t,i)=>`<div><span>${i+1}. ${esc(t.title)}</span><button class="btn" data-remove557="${i}" aria-label="Remove ${esc(t.title)}">Remove</button></div>`).join('');
+ const choices=available.filter(t=>!selected.includes(t)&&t.status!=='done'&&(t.title+' '+catLabel556(t.project)).toLowerCase().includes(q));
+ d.querySelector('.options557').innerHTML=choices.map(t=>`<button type="button" data-add557="${available.indexOf(t)}" ${selected.length===3?'disabled':''}>${esc(t.title)}<small>${esc(catLabel556(t.project))} &middot; ${esc(t.due||'No deadline')}</small></button>`).join('')||(q?'No matches.':available.length?'No other open tasks.':'<button data-new557>Add a checklist task</button>');
+ notice.textContent=selected.length===3?'3 of 3 selected. Remove one to swap it.':selected.length+' of 3 selected'
+ }
+ search.oninput=draw;
+ d.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const x=b.dataset;
+ if('new557'in x){d.close();taskForm();return}if('cancel557'in x)return d.close();
+ if('add557'in x&&selected.length<3){selected.push(available[Number(x.add557)]);search.value='';draw()}
+ if('remove557'in x){selected.splice(Number(x.remove557),1);draw()}
+ if('save557'in x){
+ if(date!==localDate()){notice.textContent='The date changed. Close and choose again.';return}
+ const prev=data.settings.priority557;data.settings.priority557={date,ids:selected.map(t=>t.id)};
+ if(!save()){data.settings.priority557=prev;notice.textContent='Unable to save. Check Settings.';return}
+ d.close();render()
+ }
+ };
+ d.onclose=()=>d.remove();document.body.append(d);draw();d.showModal()
+}
+function bind557(){
+ document.addEventListener('click',e=>{if(e.target.closest('[data-pick557]'))pick557()});
+ const refresh=()=>{const overview=document.querySelector('#overview570');if(overview&&overview.dataset.day570!==localDate())overview.outerHTML=dashboard570();const morning=document.querySelector('#morning564');if(morning&&morning.dataset.day564!==localDate())morning.outerHTML=morning564();const end=document.querySelector('#close563');if(end&&end.dataset.day563!==localDate())end.outerHTML=endDay563();const habits=document.querySelector('.habits558');if(habits&&habits.dataset.day558!==localDate())habits.outerHTML=habits558();const el=document.querySelector('.top557');if(el&&el.dataset.date557!==localDate())el.outerHTML=panel557()};
+ setInterval(refresh,30000);window.addEventListener('focus',refresh)
+}
+bind557();
+function quickDate562(t){
+ return (page==='tasks'||page==='weekly')&&t.status!=='done'&&(!t.repeat||t.repeat==='none')?`<button type="button" class="btn btn-small reschedule562" data-reschedule562="${esc(t.id)}" aria-label="Reschedule ${esc(t.title)}">Reschedule</button>`:''
+}
+function reschedule562(task){
+ if(!task||task.status==='done'||(task.repeat&&task.repeat!=='none'))return;
+ const d=document.createElement('dialog'),today=localDate();
+ d.className='va-modal date562';d.setAttribute('aria-labelledby','title562');
+ d.innerHTML=`<form><h2 id="title562">Reschedule task</h2><p class="small muted">${esc(task.title)}</p><p>Current deadline: ${task.due?esc(shortDate(task.due)):'No deadline'}</p><div class="presets562"><button type="button" class="btn" data-preset562="0">Today</button><button type="button" class="btn" data-preset562="1">Tomorrow</button><button type="button" class="btn" data-preset562="7">In 7 days</button><button type="button" class="btn" data-preset562="">No deadline</button></div><label>Due date (optional)<input type="date" name="due" value="${esc(task.due||'')}"></label><p class="small muted" role="status">Choose a date, then save. Nothing changes until you save.</p><div class="bar549"><button class="btn" type="button" data-cancel562>Cancel</button><button class="btn btn-primary" type="submit">Save deadline</button></div></form>`;
+ const input=d.querySelector('input'),status=d.querySelector('[role=status]');
+ d.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if('cancel562'in b.dataset)return d.close();
+ if('preset562'in b.dataset){const n=b.dataset.preset562;input.value=n===''?'':shiftDays(localDate(),Number(n));status.textContent=input.value?'Selected: '+shortDate(input.value):'Selected: No deadline'}
+ });
+ input.addEventListener('input',()=>{status.textContent=input.value?'Selected: '+shortDate(input.value):'Selected: No deadline'});
+ d.querySelector('form').onsubmit=e=>{
+ e.preventDefault();
+ const next=input.value,live=data.tasks.find(t=>t.id===task.id);
+ if(!live||live.status==='done'||(live.repeat&&live.repeat!=='none')){status.textContent='This task changed. Close and try again.';return}
+ if(next&&(!/^\d{4}-\d{2}-\d{2}$/.test(next)||!Number.isFinite(Date.parse(next))||localDate(parseDate(next))!==next)){status.textContent='Choose a valid date.';return}
+ if(live.due===next){d.close();return}
+ const old={...live};live.due=next;live.editedAt=new Date().toISOString();
+ if(!save()){Object.keys(live).forEach(k=>delete live[k]);Object.assign(live,old);status.textContent='Could not save. Check Settings and try again.';return}
+ d.close();render();notify(next?'Deadline moved to '+shortDate(next)+'.':'Deadline removed.')
+ };
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+}
+function tomorrow562(){
+ const day=shiftDays(localDate(),1),all=data.tasks.filter(t=>t.due===day),open=all.filter(t=>t.status!=='done');
+ const rank={high:0,medium:1,low:2};
+ const preview=[...open].sort((a,b)=>(rank[a.priority]??3)-(rank[b.priority]??3)).slice(0,3);
+ return `<section class="card tomorrow562" id="tomorrow562"><div class="flex-between"><div><span class="eyebrow">PREPARE AHEAD / ${esc(shortDate(day))}</span><h3>Tomorrow's plan</h3><p class="small muted">${open.length} open &middot; ${all.length-open.length} completed</p></div><button class="btn btn-small" data-add562>+ Tomorrow task</button></div><div class="counts562">${cats556.map(([k,label])=>`<span>${esc(label)} <b>${open.filter(t=>(t.project||'personal')===k).length}</b></span>`).join('')}</div>${preview.length?`<ul>${preview.map(t=>`<li>${esc(t.title)}${t.priority==='high'?' <span class="pill high">High</span>':''}</li>`).join('')}</ul>`:'<p class="small muted">No open tasks planned for tomorrow.</p>'}<button class="btn btn-small" data-tomorrow562>View tomorrow's checklist</button><p class="small muted">This is your dated checklist, not the timed Daily Plan. Use Reschedule on one-time tasks; edit repeating tasks in the full form.</p></section>`
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-reschedule562],[data-add562],[data-tomorrow562]');if(!b)return;
+ if('reschedule562'in b.dataset)return reschedule562(data.tasks.find(t=>t.id===b.dataset.reschedule562));
+ if('add562'in b.dataset){draft555.when='1';render();const input=document.querySelector('#quick555 input[name=title]');input?.scrollIntoView({block:'center',behavior:'instant'});input?.focus();return}
+ filter556='';taskFilter='tomorrow';if(!draft555.title)draft555.project='personal';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'})
+});
+function endDayStats563(){
+ const day=localDate(),due=data.tasks.filter(t=>t.due===day),done=due.filter(t=>t.status==='done');
+ const unfinished=data.tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day);
+ const completed=data.tasks.filter(t=>t.status==='done'&&t.completedAt&&Number.isFinite(Date.parse(t.completedAt))&&localDate(new Date(t.completedAt))===day);
+ const habits=routineToday(),plan=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
+ const review=dailyReviewRecords().find(r=>r.date===day);
+ return {day,due,done,unfinished,completed,habits,plan,review}
+}
+function endDay563(){
+ const s=endDayStats563(),late=s.unfinished.filter(t=>t.due<s.day).length,eligible=s.unfinished.filter(t=>!t.repeat||t.repeat==='none').length;
+ const tomorrow=shiftDays(s.day,1),next=data.tasks.filter(t=>t.status!=='done'&&t.due===tomorrow).length;
+ return `<section class="card close563" id="close563" data-day563="${s.day}"><div class="flex-between"><div><span class="eyebrow">WRAP UP / ${esc(shortDate(s.day))}</span><h3>End-of-day review</h3></div><span class="pill ${s.review?'done':''}">${s.review?'Reflection saved':'Reflection pending'}</span></div>
+ <div class="metrics563"><div><b>${s.completed.length}</b><small>Tasks checked off today</small></div><div><b>${s.done.length}/${s.due.length}</b><small>Today's due tasks done</small></div><div><b>${s.habits.done}/${s.habits.list.length}</b><small>Habits done</small></div><div><b>${s.plan.filter(x=>x.done).length}/${s.plan.length}</b><small>Daily Plan done</small></div></div>
+ <p><strong>${s.unfinished.length} unfinished</strong> &middot; ${late} overdue &middot; ${next} open tomorrow</p>
+ <div class="actions563"><button class="btn" data-carry563 ${eligible?'':'disabled'}>Review unfinished tasks${eligible?' ('+eligible+')':''}</button><button class="btn btn-primary" data-act="daily-review-edit">${s.review?'Edit reflection':'Write reflection'}</button></div>
+ ${s.unfinished.length>eligible?'<p class="small muted">Repeating tasks stay on their existing schedule. Use the full edit form for those.</p>':''}
+ <p class="small muted">Only tasks you select will move to tomorrow. Reflection uses your existing private daily review; no new record type is required.</p></section>`
+}
+function carry563(){
+ const s=endDayStats563(),day=s.day,tomorrow=shiftDays(day,1);
+ const candidates=s.unfinished.filter(t=>!t.repeat||t.repeat==='none').sort((a,b)=>byDate(a.due,b.due));
+ if(!candidates.length)return;
+ const d=document.createElement('dialog');d.className='va-modal carry563';d.setAttribute('aria-labelledby','carry-title563');
+ d.innerHTML=`<form><h2 id="carry-title563">Plan unfinished tasks</h2><p>Select tasks to move to ${esc(shortDate(tomorrow))}. Unselected tasks keep their current dates.</p><div class="carry-list563">${candidates.map((t,i)=>`<label><input type="checkbox" name="pick" value="${i}"><span>${esc(t.title)}<small>${esc(catLabel556(t.project))} &middot; ${esc(shortDate(t.due))}</small></span></label>`).join('')}</div><p role="status">0 selected</p><div class="bar549"><button class="btn" type="button" data-cancel563>Cancel</button><button class="btn btn-primary" type="submit" disabled>Move selected</button></div></form>`;
+ const form=d.querySelector('form'),status=d.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
+ const selected=()=>[...form.querySelectorAll('input:checked')].map(e=>candidates[Number(e.value)]);
+ form.onchange=()=>{const n=selected().length;status.textContent=n+' selected';submit.disabled=!n};
+ d.querySelector('[data-cancel563]').onclick=()=>d.close();
+ form.onsubmit=e=>{
+ e.preventDefault();if(day!==localDate()){status.textContent='The date changed. Close and review again.';return}
+ const picked=selected();if(!picked.length)return;
+ const live=picked.map(t=>data.tasks.find(x=>x.id===t.id));
+ if(live.some(t=>!t||t.status==='done'||!t.due||t.due>day||(t.repeat&&t.repeat!=='none'))){status.textContent='A task changed. Close and review again.';return}
+ const before=live.map(t=>({...t})),now=new Date().toISOString();
+ live.forEach(t=>{t.due=tomorrow;t.editedAt=now});
+ if(!save()){live.forEach((t,i)=>{Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,before[i])});status.textContent='Could not save. No deadlines moved.';return}
+ d.close();render();notify(live.length+' task'+(live.length===1?'':'s')+' moved to tomorrow.')
+ };
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-carry563]'))carry563()});
+
+function morning564(){
+ const day=localDate(),priorities=chosen557(),habits=routineToday(),timed=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
+ const open=data.tasks.filter(t=>t.status!=='done'),due=open.filter(t=>t.due===day),late=open.filter(t=>t.due&&t.due<day);
+ const previous=dailyReviewRecords().find(r=>r.date===shiftDays(day,-1));
+ const ready=data.settings.morning564===day;
+ const step=(n,title,desc,action,label)=>`<div class="morning-step564"><span class="step564">${n}</span><div><b>${title}</b><small>${desc}</small></div><button type="button" class="btn btn-small" ${action}>${label}</button></div>`;
+ return `<section class="card morning564" id="morning564" data-day564="${day}"><div class="flex-between"><div><span class="eyebrow">START THE DAY / ${esc(shortDate(day))}</span><h3>Morning planning</h3></div><span class="pill ${ready?'done':''}">${ready?'Plan reviewed':'Not reviewed yet'}</span></div>
+ <p class="small muted">Review your workload, choose what matters, then start your day.</p>
+ ${previous?.nextStep?`<div class="yesterday564"><small>Yesterday's reflection &middot; first step</small><p>${esc(previous.nextStep)}</p></div>`:''}
+ ${step('1','Review today&rsquo;s tasks',due.length+' due today &middot; '+late.length+' overdue','data-review564','Review')}
+ <div class="categories564">${cats556.map(([key,label])=>`<span>${esc(label)} <b>${due.filter(t=>(t.project||'personal')===key).length}</b></span>`).join('')}</div>
+ ${step('2','Choose your priorities',priorities.length?priorities.filter(t=>t.status==='done').length+' of '+priorities.length+' done':'Choose up to 3 tasks','data-pick557',priorities.length?'Change':'Choose')}
+ ${step('3','Plan your schedule',timed.length?timed.filter(t=>t.done).length+' of '+timed.length+' scheduled items done':'No timed plan yet','data-plan','Daily plan')}
+ ${step('4','Start your routines',habits.list.length?habits.done+' of '+habits.list.length+' habits done':'No routines scheduled today','data-habits564','Habits')}
+ <div class="morning-bottom564"><button class="btn ${ready?'':'btn-primary'}" data-ready564>${ready?'Undo review':'Mark plan reviewed'}</button><small>This marks planning only. It never completes tasks or changes deadlines.</small></div></section>`
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-review564],[data-habits564],[data-ready564]');if(!b)return;
+ if('review564'in b.dataset){filter556='';taskFilter='attention';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'});return}
+ if('habits564'in b.dataset){document.querySelector('#todo555 .habits558')?.scrollIntoView({block:'start',behavior:'instant'});return}
+ const day=localDate(),old=data.settings.morning564;
+ if(old===day)delete data.settings.morning564;else data.settings.morning564=day;
+ if(!save()){if(old===undefined)delete data.settings.morning564;else data.settings.morning564=old;return}
+ render();notify(old===day?'Planning review reset.':'Morning plan reviewed.')
+});
+
+function tasksPage(){
+ const today=localDate(),missions=data.settings.missionDays?.[today]||[],done=t=>t.status==='done';
+ const due=data.tasks.filter(t=>t.due===today),total=due.length+missions.length,count=due.filter(done).length+missions.filter(x=>x.done).length;
+ const late=t=>!done(t)&&t.due&&t.due<today;
+ const groups=[['Overdue',late],['Due today',t=>!done(t)&&t.due===today],['Upcoming',t=>!done(t)&&t.due>today],['No deadline',t=>!done(t)&&!t.due],['Completed',done]];
+ const filters=[['open','Open'],['today','Today'],['attention','Needs attention'],['tomorrow','Tomorrow'],['overdue','Overdue'],['done','Done'],['all','All']];
+ const tasks=data.tasks.filter(t=>(!filter556||(t.project||'personal')===filter556)&&({open:!done(t),today:t.due===today,attention:!done(t)&&t.due&&t.due<=today,tomorrow:t.due===shiftDays(today,1),overdue:late(t),done:done(t),all:true})[taskFilter]);
+ const order={high:0,medium:1,low:2};
+ const list=groups.map(([title,test])=>{
+ const items=tasks.filter(test).sort((a,b)=>title==='Completed'?String(b.completedAt||'').localeCompare(a.completedAt||''):byDate(a.due,b.due)||order[a.priority]-order[b.priority]);
+ return items.length?`<section class="group555"><h3>${title} <small>${items.length}</small></h3><div class="card list-card">${items.map(taskRow).join('')}</div></section>`:''
+ }).join('');
+ const schedule=missions.length?`<section class="card sched555"><div class="flex-between"><h3>Today&rsquo;s schedule</h3><button class="btn btn-small" data-plan>Edit plan</button></div>${missions.map((m,i)=>`<label><input class="check" type="checkbox" data-m555="${i}" data-date555="${today}" ${m.done?'checked':''}><time>${esc(m.time)}</time><span class="${m.done?'completed':''}">${esc(m.title)}</span></label>`).join('')}</section>`:'';
+ return `<div id="todo555"><header class="card top555"><div class="flex-between"><div><span class="eyebrow">${esc(shortDate(today))}</span><h2>My to-do list</h2></div><button class="btn" data-act="new-task">Full task form</button></div>
+ <div class="progress555"><b>${count} of ${total} done today</b><span>${data.tasks.filter(late).length} overdue</span></div><progress max="${total||1}" value="${count}" aria-label="Today tasks and schedule"></progress>
+ <form id="quick555"><input class="field" required maxlength="140" name="title" aria-label="Task title" value="${esc(draft555.title)}" placeholder="What needs doing?"><select class="field" name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||"personal")}</select><select class="field" aria-label="Due date" name="when"><option value="0">Today</option><option value="1" ${draft555.when==="1"?"selected":""}>Tomorrow</option><option value="" ${draft555.when===""?"selected":""}>No deadline</option></select><label><input type="checkbox" name="priority" ${draft555.high?"checked":""}> High priority</label><button class="btn btn-primary">+ Add</button></form></header>
+ ${morning564()}${panel557()}${tomorrow562()}${endDay563()}${schedule}${habits558()}
+ <div class="f544-fast">${filters.map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="task-filter" data-value="${k}" aria-pressed="${taskFilter===k}">${v}</button>`).join('')}</div>
+ <div class="find556"><select class="field" id="cat556" aria-label="Filter checklist by category"><option value="">All categories</option>${catMenu556(filter556)}</select><input class="field" type="search" id="task-search" aria-label="Search checklist" placeholder="Search checklist"></div>
+ <div id="task-results">${list}</div><p class="small muted" id="empty555" ${list?'hidden':''}>${list?'No matching tasks.':'No tasks in this view.'}</p></div>`
+}
+function wire555(){
+ document.addEventListener('change',e=>{if(e.target.id==='cat556'){filter556=e.target.value;if(!draft555.title)draft555.project=filter556||'personal';render()}});
+ document.addEventListener('input',e=>{const f=e.target.closest('#quick555');if(f)draft555={project:f.elements.project.value,title:f.elements.title.value,when:f.elements.when.value,high:f.elements.priority.checked}});
+ document.addEventListener('submit',e=>{
+ if(e.target.id!=='quick555')return;
+ e.preventDefault();
+ const f=new FormData(e.target),title=f.get('title').trim(),when=f.get('when');
+ if(!title)return notify('Enter a task title.');
+ const due=when===''?'':shiftDays(localDate(),Number(when));
+ const t={id:id(),title,due,priority:f.has('priority')?'high':'medium',status:'todo',notes:'',repeat:'none',project:f.get('project'),createdAt:new Date().toISOString()};
+ data.tasks.push(t);if(!save()){data.tasks.pop();return}
+ if(filter556)filter556=t.project;draft555={title:'',when:'0',high:false};taskFilter='open';render()
+ });
+ document.addEventListener('change',e=>{
+ const el=e.target;if(!el.matches('[data-m555]'))return;
+ const day=el.dataset.date555,item=data.settings.missionDays?.[day]?.[Number(el.dataset.m555)];
+ if(item&&day===localDate()){const old=item.done;item.done=el.checked;if(!save())item.done=old}
+ render()
+ });
+ document.addEventListener('input',e=>{
+ if(e.target.id!=='task-search')return;
+ const q=e.target.value.trim().toLowerCase();let any=false;
+ for(const section of document.querySelectorAll('#task-results .group555')){
+ let found=false;
+ for(const row of section.querySelectorAll('.row-item')){
+ const match=row.textContent.toLowerCase().includes(q);row.style.display=match?'':'none';if(match)found=true
+ }
+ section.hidden=!found;if(found)any=true
+ }
+ $('#empty555').hidden=any
+ });
+ window.addEventListener('plan555',()=>{if(page==='tasks')render()})
+}
+wire555();
+
+function fund546(grab,cash,target,change,pending){
+ const inputs=[grab,cash,target,change,pending];
+ if(inputs.some(x=>x==null||String(x).trim()===''||!Number.isFinite(+x)||+x<0||+x>1e9||Math.abs(+x*100-Math.round(+x*100))>0.0001))return '<p>Enter valid Grab and cash balances and reserve amounts to calculate.</p>';
+ const [g,c,t,m,p]=inputs.map(x=>Math.round(+x*100));
+ if(!t||m>t||p>c)return '<p>Use a positive target. Minimum change cannot exceed the target. Pending cash cannot exceed cash on hand.</p>';
+ const available=c-p,total=g+available,keep=Math.max(m,t-g),extra=Math.max(0,available-keep),gap=Math.max(0,t-total),short=Math.max(0,m-available),fmt=n=>money(n/100);
+ return `<div class="fund546-grid"><div>Operating fund<strong>${fmt(total)}</strong></div><div>Keep in cash<strong>${fmt(keep)}</strong></div><div>Cash above reserve<strong>${fmt(extra)}</strong></div></div><p>${gap?fmt(gap)+' below target.':'Combined target met.'} ${short?fmt(short)+' short on change.': 'Change covered.'} ${Math.max(0,t-g-m)?'Cash held toward top-up: '+fmt(Math.min(Math.max(0,available-m),t-g-m))+'.':''}</p><small>Excludes GCash and ${fmt(p)} pending cash. Excess is physical cash only, before other bills and expenses.</small>`
+}
+function fundFields546(current,vals){
+ const target=data.settings.fundGoal546??5000,change=data.settings.change546??1500,pending=current?.pending546??0;
+ const field=(name,label,value,min)=>`<label class="input-label">${label}<input class="field" type="number" name="${name}" min="${min}" max="1000000000" step="0.01" required value="${esc(value)}"></label>`;
+ return `<section class="fund546"><span class="eyebrow">GRAB / OPERATING CASH</span><h3>Daily reserve</h3><div class="fund546-grid">${field('fundGoal','Combined target (PHP)',target,0.01)}${field('changeMin','Minimum change (PHP)',change,0)}${field('pendingCash','Unsettled cash (PHP)',pending,0)}</div><p>Enter only COD or other cash still owed and included in your cash balance. Skip amounts already settled through Grab.</p><div id="fund546-result" aria-live="polite">${fund546(vals.grab,vals.cash,target,change,pending)}</div><p id="fund546-status">${current?'Saved today':'Preview only'} &middot; Save balances to keep these values.</p></section>`
+}
+function wire546(){
+ document.addEventListener('input',e=>{
+ const form=e.target.closest('#daily-accounts-form');if(!form)return;
+ const {grab,cash,fundGoal,changeMin,pendingCash}=form.elements;
+ $('#fund546-result').innerHTML=fund546(grab.value,cash.value,fundGoal.value,changeMin.value,pendingCash.value);
+ $('#fund546-status').textContent='Unsaved preview';
+ })
+}
+function balance550(){
+ const day=localDate(),rows=(Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&x.date<=day&&Number.isFinite(+x.total)).sort((a,b)=>b.date.localeCompare(a.date));
+ return {day,rows,current:rows.find(x=>x.date===day),prev:rows.find(x=>x.date<day)}
+}
+function difference550(total,prev){
+ if(!prev)return 'First entry';
+ const n=Math.round(total*100)-Math.round(prev.total*100);
+ return n?`<span class="${n>0?'money-positive':'money-negative'}">${n>0?'+':'&minus;'}${money(Math.abs(n)/100)}</span>`:'No change'
+}
+function figures550(total,prev,day){
+ const label=prev?(day===localDate()&&prev.date===shiftDays(day,-1)?'vs yesterday':'vs '+esc(prev.date)):'First entry';
+ return `<div><small>${day===localDate()?'Total today':'Total on '+esc(day)}</small><strong>${total==null?'&mdash;':money(total)}</strong></div><div><small>Change ${prev?label:''}</small><strong>${total==null?'&mdash;':difference550(total,prev)}</strong>${prev?`<small>Previous total &middot; ${money(prev.total)}</small>`:''}</div>`
+}
+function summary554(entries,start,end,first){
+ if(!end)return '<p class="summary554-empty">No balances saved this month.</p>';
+ const values=new Map(entries.map(r=>[r.date,Math.round(r.total*100)]));
+ values.set(start.date,Math.round(start.total*100));
+ let peak=0,dates=[],pairs=0;
+ for(const row of entries){
+ const prev=values.get(shiftDays(row.date,-1));
+ if(prev===undefined)continue;
+ pairs++;
+ const gain=values.get(row.date)-prev;
+ if(gain>peak){peak=gain;dates=[row.date]}
+ else if(gain===peak&&gain>0)dates.push(row.date)
+ }
+ const card=(title,value,caption)=>`<div><small>${title}</small><strong>${value}</strong><small>${caption}</small></div>`;
+ const comparable=start.date!==end.date;
+ const best=peak?`<div><small>Best daily increase</small><strong class="money-positive">+${money(peak/100)}</strong>${dates.reverse().map(d=>`<button type="button" data-day553="${d}">${esc(shortDate(d))}</button>`).join(' ')}</div>`:card('Best daily increase','&mdash;',pairs?'No daily increase':'No consecutive entries');
+ return `<section aria-label="Monthly financial summary" class="summary554">
+ ${card(start.date<first?'Opening balance':'First saved balance',money(start.total),esc(shortDate(start.date)))}
+ ${card('Latest balance',money(end.total),esc(shortDate(end.date)))}
+ ${card('Balance change',comparable?difference550(end.total,start):'&mdash;',comparable?'Between shown dates':'One more entry needed')}
+ ${best}</section><p class="hint554">Best day compares consecutive dates only. Balance changes include spending and other transfers.</p>`
+}
+function calendar553(selected=localDate()){
+ const {day,rows}=balance550(),month=selected.slice(0,7),first=month+'-01',dt=parseDate(first),next=localDate(new Date(dt.getFullYear(),dt.getMonth()+1,1)),last=shiftDays(next,-1);
+ const oldest=[shiftDays(day,-364),rows.at(-1)?.date||day].sort()[0],lookup=new Map(rows.map((x,i)=>[x.date,i]));
+ const entries=rows.filter(r=>r.date.startsWith(month)),end=entries[0],start=rows.find(r=>r.date===shiftDays(first,-1))||entries.at(-1);
+ const cells=['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<small>${x}</small>`).join('')+'<i></i>'.repeat((dt.getDay()+6)%7);
+ let html=cells;
+ for(let n=1;n<=Number(last.slice(8));n++){
+ const d=month+'-'+pad(n),i=lookup.get(d),r=rows[i],prev=rows[i+1],delta=r&&prev?Math.round(r.total*100)-Math.round(prev.total*100):0;
+ const tag=d>day?'':!r?'&middot;':!prev?'Start':delta>0?'+':delta<0?'&minus;':'=';
+ const desc=!r?'No entry':!prev?'First entry':delta>0?'Increase':delta<0?'Decrease':'No change';
+ html+=`<button type="button" data-day553="${d}" aria-label="${d} ${desc}" aria-pressed="${d===selected}" class="${delta>0?'gain':delta<0?'loss':r?'flat':''}" ${d>day?'disabled':''} ${d===day?'aria-current="date"':''}>${n}<b>${tag}</b></button>`
+ }
+ const i=lookup.get(selected),r=rows[i],prev=rows[i+1];
+ return `<section id="money553" class="card card-pad"><span class="eyebrow">MONEY CALENDAR</span><div class="month553"><button class="btn" aria-label="Previous month" data-day553="${shiftDays(first,-1)}" ${first<=oldest?'disabled':''}>&larr;</button><h3>${dt.toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</h3><button class="btn" aria-label="Next month" data-day553="${next<=day?next:day}" ${next>day?'disabled':''}>&rarr;</button></div>
+ <div class="month553"><small>${entries.length} days saved</small><button class="btn btn-small" data-day553="${day}">Today</button></div>
+ ${summary554(entries,start,end,first)}
+ <div class="grid553">${html}</div><p class="legend553">+ Increase &nbsp; &minus; Decrease &nbsp; = Same &nbsp; &middot; No entry</p>
+ <div class="info553" aria-live="polite"><b>${esc(shortDate(selected))} &middot; ${r?money(r.total):'No entry'}</b>
+ ${r?`<p>${difference550(r.total,prev)} ${prev?'vs '+esc(shortDate(prev.date)):''}</p><small>Cash ${money(r.cash)} &middot; GCash ${money(r.gcash)} &middot; Grab ${money(r.grab)}</small>`:''}
+ ${selected>=shiftDays(day,-364)?`<button class="btn" data-edit553="${selected}">${r?'Edit':'Add'} balance</button>`:''}</div></section>`
+}
+function bind553(){
+ document.addEventListener('click',e=>{
+ const b=e.target.closest('#money553 button');if(!b)return;
+ const {day553,edit553}=b.dataset;
+ if(day553){
+ const old=$('#money553'),top=old.getBoundingClientRect().top;
+ old.outerHTML=calendar553(day553);
+ const next=$('#money553');window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
+ next.querySelector('.grid553 [aria-pressed=true]')?.focus({preventScroll:true})
+ }
+ if(edit553){switch552(edit553);if($('#daily-accounts-form').dataset.day===edit553)$('#daily-accounts-panel').scrollIntoView({behavior:'instant',block:'start'})}
+ })
+}
+bind553();
+function dailyAccountsPanel(){
+ const {day,rows,current,prev}=balance550();
+ const field=(name,label)=>`<label>${label}<input class="field" name="${name}" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" required placeholder="0.00" value="${esc(current?.[name]??'')}"></label>`;
+ return `<section class="card card-pad" id="daily-accounts-panel"><span class="eyebrow">DAILY BALANCE</span><h2 id="title552">Today&rsquo;s money</h2><div class="date552"><input class="field" id="date552" type="date" aria-label="Balance date" min="${shiftDays(day,-364)}" max="${day}" value="${day}"><button type="button" class="btn" data-switch552="${shiftDays(day,-1)}">Yesterday</button><button type="button" class="btn" data-switch552="${day}">Today</button></div>
+ <form id="daily-accounts-form" data-day="${day}"><div class="fields550">${field('cash','Cash on hand')}${field('gcash','GCash')}${field('grab','Grab account')}</div>
+ <div id="fig550" aria-live="polite">${figures550(current?.total,prev,day)}</div>
+ <button class="btn btn-primary" type="submit">${current?'Update today':'Save today'}</button> <small id="status550">${current?'Saved today':'Enter all three balances in PHP.'}</small></form>
+ <p class="small muted">Change compares saved totals. Transfers between these three accounts cancel out.</p></section>
+ ${calendar553()}<div class="f544-head"><h3>Balance history</h3><button class="btn btn-small" data-act="daily-accounts-export">Export CSV</button></div>
+ ${rows.length?rows.slice(0,30).map((r,i)=>`<details class="hist550"><summary><span>${esc(r.date)}</span><b>${money(r.total)}</b><span>${difference550(r.total,rows[i+1])}</span></summary><p>Cash ${money(r.cash)} &middot; GCash ${money(r.gcash)} &middot; Grab ${money(r.grab)}</p>${rows[i+1]?`<small>Compared with ${esc(rows[i+1].date)}</small>`:''}${r.date>=shiftDays(day,-364)?`<button class="btn btn-small" data-switch552="${esc(r.date)}">Edit balance</button>`:''}</details>`).join(''):'<p>Save a balance today to start tracking changes.</p>'}`
+}
+function pulse550(){
+ const {current,prev,day}=balance550();
+ return `<section class="shift-pulse"><div><span class="eyebrow">TOTAL BALANCE / TODAY</span><h3>${current?money(current.total):'No entry yet'}</h3><small>${current?difference550(current.total,prev)+(prev?' vs '+esc(prev.date):''):prev?'Last saved '+esc(prev.date)+' &middot; '+money(prev.total):'Cash + GCash + Grab'}</small></div><div class="shift-actions"><button class="btn btn-primary" data-act="nav" data-page="finance">${current?'Update balances':'Enter balances'}</button></div></section>`
+}
+function switch552(day){
+ const f=$('#daily-accounts-form'),picker=$('#date552');
+ if(!f||!picker)return;
+ const today=localDate(),restore=()=>picker.value=f.dataset.day;
+ if(!/^\d{4}-\d\d-\d\d$/.test(day)||day>today||day<shiftDays(today,-364)||localDate(parseDate(day))!==day){restore();return}
+ if(f.dataset.day===day){restore();return}
+ if(f.dataset.dirty&&!confirm('Discard the unsaved balance changes and switch dates?')){restore();return}
+ const {rows}=balance550(),saved=rows.find(x=>x.date===day),prev=rows.find(x=>x.date<day);
+ picker.value=day;f.dataset.day=day;delete f.dataset.dirty;
+ for(const k of ['cash','gcash','grab'])f.elements[k].value=saved?.[k]??'';
+ $('#fig550').innerHTML=figures550(saved?.total,prev,day);
+ $('#status550').textContent=saved?'Saved entry':'Enter all three balances in PHP.';
+ f.querySelector('button').textContent=(saved?'Update ':'Save ')+(day===today?'today':day);
+ $('#title552').textContent=day===today?'Today\u2019s money':'Balance for '+day;
+ $('#daily-accounts-panel').scrollIntoView({block:'start',behavior:'instant'})
+}
+function bind552(){
+ document.addEventListener('change',e=>{if(e.target.id==='date552')switch552(e.target.value)});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-switch552]');if(b)switch552(b.dataset.switch552)})
+}
+bind552();
+function wire550(){
+ document.addEventListener('input',e=>{
+ const f=e.target.closest('#daily-accounts-form');if(!f)return;
+ f.dataset.dirty='1';const day=f.dataset.day,prev=balance550().rows.find(x=>x.date<day),fields=[...f.querySelectorAll('input')];
+ const total=fields.every(x=>x.validity.valid)?fields.reduce((n,x)=>n+Math.round(x.valueAsNumber*100),0)/100:null;
+ $('#fig550').innerHTML=figures550(total,prev,day);$('#status550').textContent='Unsaved preview'
+ })
+}
+wire550();
 function cashOnHandPanel(){
  const hasBalance=data.settings.cashOnHand!==undefined&&data.settings.cashOnHand!==null&&data.settings.cashOnHand!==''&&Number.isFinite(Number(data.settings.cashOnHand))&&Number(data.settings.cashOnHand)>=0;
  const updated=String(data.settings.cashOnHandUpdatedAt||'');
@@ -396,13 +1060,132 @@ function weeklyMoneyOverview(){
  const grabGross=grab.reduce((s,d)=>s+d.gross,0),grabCosts=grab.reduce((s,d)=>s+d.fuel+d.other,0),grabNet=grab.reduce((s,d)=>s+d.net,0);
  const daysWithRecords=new Set(records.map(t=>t.date)).size,daysWithoutRecords=7-daysWithRecords;
  const dailyTarget=Math.max(0,Number(data.settings.dailyGrabGoal)||0),weeklyTarget=dailyTarget*6,weeklyTargetPct=weeklyTarget?Math.min(100,Math.round(Math.max(0,grabNet)/weeklyTarget*100)):0;
- return '<section class="card card-pad" id="weekly-money-overview"><div class="card-head"><div><span class="eyebrow">LAST 7 CALENDAR DAYS</span><h3>Weekly Money Overview</h3><p class="small muted">All recorded transactions, plus a separate Grab operating breakdown.</p><div class="section-actions"><button class="btn btn-small" data-act="weekly-money-export">↓ Export weekly CSV</button></div></div></div><div class="stats-grid">'+stat('↗',money(totals.income),'All recorded income','green')+stat('↘',money(totals.expense),'All recorded expenses','red')+stat('≈',money(net),'Overall recorded net',net<0?'red':'green')+'</div><div class="week-compare" aria-label="Comparison with previous seven days"><div><span class="eyebrow">INCOME CHANGE</span><strong class="'+(totals.income>=previousTotals.income?'money-positive':'money-negative')+'">'+deltaLabel(totals.income,previousTotals.income)+'</strong><span class="small muted">Previous: '+money(previousTotals.income)+'</span></div><div><span class="eyebrow">EXPENSE CHANGE</span><strong class="'+(totals.expense<=previousTotals.expense?'money-positive':'money-negative')+'">'+deltaLabel(totals.expense,previousTotals.expense)+'</strong><span class="small muted">Previous: '+money(previousTotals.expense)+'</span></div><div><span class="eyebrow">NET CHANGE</span><strong class="'+(net>=previousNet?'money-positive':'money-negative')+'">'+deltaLabel(net,previousNet)+'</strong><span class="small muted">Previous net: '+money(previousNet)+'</span></div></div><p class="small muted" style="margin-top:8px">Changes compare the last 7 calendar days with the 7 days before that. They reflect recorded entries only.</p><p class="small muted" id="weekly-data-coverage" style="margin-top:8px">Data coverage: <strong>'+daysWithRecords+'/7 days</strong> have at least one recorded transaction. '+(daysWithoutRecords?daysWithoutRecords+' day(s) have no entries; that does not mean income was zero.':'Every day has at least one entry.')+'</p><div class="week-finance" style="margin-top:14px"><div><span class="eyebrow">GRAB INCOME</span><strong>'+money(grabGross)+'</strong></div><div><span class="eyebrow">GRAB COSTS</span><strong>'+money(grabCosts)+'</strong></div><div><span class="eyebrow">GRAB NET</span><strong class="'+(grabNet<0?'money-negative':'money-positive')+'">'+money(grabNet)+'</strong></div></div>'+(weeklyTarget?'<section class="card card-pad" id="weekly-grab-target" style="margin-top:14px"><div class="flex-between"><div><span class="eyebrow">WEEKLY GRAB NET TARGET · 6 WORKDAYS</span><h3 style="margin:6px 0">'+money(grabNet)+' / '+money(weeklyTarget)+'</h3></div><strong>'+weeklyTargetPct+'%</strong></div><div class="meter" style="margin-top:10px"><div style="width:'+weeklyTargetPct+'%"></div></div><p class="small muted" style="margin-top:8px">'+money(Math.max(0,weeklyTarget-grabNet))+' remaining. Weekly target = your saved daily net target × 6 workdays.</p></section>':'<p class="small muted" id="weekly-grab-target" style="margin-top:14px">Set a daily Grab net target to see your 6-day weekly goal.</p>')+'<details class="grab-history" style="margin-top:14px"><summary>Daily breakdown — latest first</summary><div class="grab-table-wrap"><table><thead><tr><th>Date</th><th>Income</th><th>Expenses</th><th>Overall net</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></details><p class="small muted">Transactions are included by their saved dates. Bill payments logged by ENAL OS count as expenses. Grab net excludes generic non-Grab categories except Fuel/Grab Fuel, which are treated as Grab fuel. Recorded net is not cash on hand; expenses may be missing or already deducted from payouts.</p></section>'
+ return '<section class="card card-pad" id="weekly-money-overview"><div class="card-head"><div><span class="eyebrow">LAST 7 CALENDAR DAYS</span><h3>Weekly Money Overview</h3><p class="small muted">All recorded transactions, plus a separate Grab operating breakdown.</p><div class="section-actions"><button class="btn btn-small" data-act="weekly-money-export">↓ Export weekly CSV</button></div></div></div><div class="stats-grid">'+stat('↗',money(totals.income),'All recorded income','green')+stat('↘',money(totals.expense),'All recorded expenses','red')+stat('≈',money(net),'Overall recorded net',net<0?'red':'green')+'</div><div class="week-compare" aria-label="Comparison with previous seven days"><div><span class="eyebrow">INCOME CHANGE</span><strong class="'+(totals.income>=previousTotals.income?'money-positive':'money-negative')+'">'+deltaLabel(totals.income,previousTotals.income)+'</strong><span class="small muted">Previous: '+money(previousTotals.income)+'</span></div><div><span class="eyebrow">EXPENSE CHANGE</span><strong class="'+(totals.expense<=previousTotals.expense?'money-positive':'money-negative')+'">'+deltaLabel(totals.expense,previousTotals.expense)+'</strong><span class="small muted">Previous: '+money(previousTotals.expense)+'</span></div><div><span class="eyebrow">NET CHANGE</span><strong class="'+(net>=previousNet?'money-positive':'money-negative')+'">'+deltaLabel(net,previousNet)+'</strong><span class="small muted">Previous net: '+money(previousNet)+'</span></div></div><p class="small muted" style="margin-top:8px">Changes compare the last 7 calendar days with the 7 days before that. They reflect recorded entries only.</p><p class="small muted" id="weekly-data-coverage" style="margin-top:8px">Data coverage: <strong>'+daysWithRecords+'/7 days</strong> have at least one recorded transaction. '+(daysWithoutRecords?daysWithoutRecords+' day(s) have no entries; that does not mean income was zero.':'Every day has at least one entry.')+'</p><div class="week-finance" style="margin-top:14px"><div><span class="eyebrow">GRAB INCOME</span><strong>'+money(grabGross)+'</strong></div><div><span class="eyebrow">GRAB COSTS</span><strong>'+money(grabCosts)+'</strong></div><div><span class="eyebrow">GRAB NET</span><strong class="'+(grabNet<0?'money-negative':'money-positive')+'">'+money(grabNet)+'</strong></div></div>'+(weeklyTarget?'<section class="card card-pad" id="weekly-grab-target" style="margin-top:14px"><div class="flex-between"><div><span class="eyebrow">WEEKLY GRAB NET TARGET · 6 WORKDAYS</span><h3 style="margin:6px 0">'+money(grabNet)+' / '+money(weeklyTarget)+'</h3></div><strong>'+weeklyTargetPct+'%</strong></div><div class="meter" style="margin-top:10px"><div style="width:'+weeklyTargetPct+'%"></div></div><p class="small muted" style="margin-top:8px">'+money(Math.max(0,weeklyTarget-grabNet))+' remaining. Weekly target = your saved daily net target × 6 workdays.</p></section>':'<p class="small muted" id="weekly-grab-target" style="margin-top:14px">Set a daily Grab net target to see your 6-day weekly goal.</p>')+'<details class="grab-history" style="margin-top:14px"><summary>Daily breakdown — latest first</summary><div class="grab-table-wrap"><table><thead><tr><th>Date</th><th>Income</th><th>Expenses</th><th>Overall net</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></details><p class="small muted">Transactions are included by their saved dates. Bill payments logged by ENAL OS count as expenses. Grab net excludes generic non-Grab categories except Fuel/Grab Fuel, which are treated as Grab fuel. Monthly net is not cash on hand; expenses may be missing or already deducted from payouts.</p></section>'
 }
-function financePage(){const ft=financeTotals(),net=ft.income-ft.expense,goal=Math.max(0,Number(data.settings.monthlyGoal)||0),bills=orderedBills(),payments=[...data.billPayments].sort((a,b)=>byDate(b.date,a.date)).slice(0,5);let tx=[...data.transactions].sort((a,b)=>byDate(b.date,a.date));if(transactionFilter==='month')tx=tx.filter(x=>monthKey(x.date)===monthKey(localDate()));else if(transactionFilter==='income'||transactionFilter==='expense')tx=tx.filter(x=>x.type===transactionFilter);return `<div class="welcome"><div><h2>Finances & Bills</h2><p>Track actual cash flow, recurring due dates, and your target.</p></div><button class="btn btn-primary" data-act="new-transaction">＋ Add record</button></div><div class="stats-grid">${stat('↗',money(ft.income),'Income • this month','green')}${stat('↘',money(ft.expense),'Expenses • this month','red')}${stat('≈',money(net),'Recorded net • this month',net<0?'red':'green')}${stat('▣',bills.length,'Active recurring bills')}</div><section class="card card-pad" style="margin-top:18px"><div class="flex-between"><h3 style="margin:0;font-size:16px">Monthly income target</h3><button class="btn btn-small" data-act="edit-goal">✎ Set target</button></div><div class="flex-between" style="margin:12px 0 9px"><strong>${money(ft.income)} <span class="muted small">of ${goal?money(goal):'no target set'}</span></strong><span class="pill">${goal?Math.min(100,Math.round(ft.income/goal*100))+'%':'—'}</span></div><div class="meter"><div style="width:${goal?Math.min(100,ft.income/goal*100):0}%"></div></div>${goal?`<div class="small muted" style="margin-top:9px">${money(Math.max(0,goal-ft.income))} remaining to target</div>`:''}</section>${grabFinancePanel()}${cashOnHandPanel()}${billPressurePanel()}${weeklyMoneyOverview()}${smartBudgetPanel()}${savingsMiniPanel()}<section class="week-finance" aria-label="Upcoming bills overview"><div><span class="eyebrow">NEXT 7 DAYS</span><strong>${money(weekBillSummary().dueAmount)}</strong><span class="small muted">${weekBillSummary().upcoming.length} projected payment(s)</span></div><div><span class="eyebrow">PAST DUE</span><strong class="${weekBillSummary().overdue.length?'money-negative':''}">${money(weekBillSummary().overdueAmount)}</strong><span class="small muted">${weekBillSummary().overdue.length} overdue bill(s)</span></div><p class="small muted">Forecast uses your saved bill schedules, not confirmed bank balances or upcoming income.</p></section><div class="finance-split" style="margin-top:18px"><section class="card card-pad"><div class="card-head"><h3>▣ Bills & due dates</h3><button class="btn btn-primary btn-small" data-act="new-bill">＋ Add bill</button></div>${bills.length?bills.map(billRow).join(''):empty('▣','Add motorcycle, feeds, electric, phone, Wi-Fi, or any recurring bill.')}</section><section class="card card-pad"><div class="card-head"><h3>Recent money records</h3><select class="select-chip" id="transaction-filter" aria-label="Filter records"><option value="month" ${transactionFilter==='month'?'selected':''}>This month</option><option value="all" ${transactionFilter==='all'?'selected':''}>All time</option><option value="income" ${transactionFilter==='income'?'selected':''}>Income</option><option value="expense" ${transactionFilter==='expense'?'selected':''}>Expenses</option></select></div>${tx.length?tx.slice(0,35).map(t=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(t.category||'Other')}${t.note?' • '+esc(t.note.slice(0,60)):''}</div><div class="item-sub">${esc(shortDate(t.date))}${t.billPaymentId?' • Bill payment':''}</div></div><div class="item-actions"><strong class="small money-display ${t.type==='income'?'money-positive':'money-negative'}">${t.type==='income'?'+':'−'}${money(t.amount)}</strong>${t.billPaymentId?'':`<button class="btn btn-small" data-act="edit-transaction" data-id="${esc(t.id)}">✎</button>`}</div></div>`).join(''):empty('₱','No money records yet. Start with your first Grab earning or expense.')}</section></div><div class="section-head"><h2 class="section-title">Payment history</h2></div><section class="card list-card">${payments.length?payments.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.billName||'Bill')} • ${money(p.amount)}</div><div class="item-sub">Paid ${shortDate(p.date)} • Scheduled ${shortDate(p.dueDate)}</div></div><button class="btn btn-small" data-act="undo-bill" data-id="${esc(p.id)}">Undo</button></div>`).join(''):empty('✓','Your paid bills will appear here.')}</section><p class="note warn" style="margin-top:15px"><strong>Financial note:</strong> Recorded net is income minus logged expenses, not your bank or GCash balance. When you tap Pay on a bill, its amount is automatically logged as an expense. Don't add that payment twice.</p>`}
-function ideasPage(){const ideas=[...data.ideas].filter(i=>ideaFilter==='all'||i.status===ideaFilter).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));return `<div class="welcome"><div><h2>Idea Vault</h2><p>Capture now, organize later. Turn ideas into real action.</p></div><button class="btn btn-primary" data-act="new-idea">＋ Capture idea</button></div><div class="toolbar">${[['all','All'],['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="idea-filter" data-value="${k}" aria-pressed="${ideaFilter===k}">${v}</button>`).join('')}</div><div class="idea-grid">${ideas.length?ideas.map(i=>`<section class="card idea-card"><div class="flex-between"><span class="pill ${i.status==='actioned'?'done':''}">${esc(i.status||'inbox')}</span><span class="muted small">${esc(i.category||'General')}</span></div><h3>${esc(i.title)}</h3><p>${esc(i.details||'No details yet.')}</p><div class="foot"><button class="btn btn-small" data-act="edit-idea" data-id="${esc(i.id)}">✎ Edit</button><button class="btn btn-small" data-act="idea-task" data-id="${esc(i.id)}">☑ To task</button></div></section>`).join(''):empty('✦','Your next big idea starts here. Capture anything — Velora, Grab, business, or personal plans.')}</div>`}
-function veloraPage(){const p=projectProgress(),items=[...data.projectItems].filter(x=>projectFilter==='all'||x.status===projectFilter).sort((a,b)=>byDate(a.due,b.due));return `<div class="welcome"><div><h2>Velora — strategy & execution</h2><p>A personal roadmap and action list, kept separate from the real project repository.</p></div><button class="btn btn-primary" data-act="new-project">＋ New milestone</button></div><section class="card project-hero"><div class="flex-between"><div><span class="eyebrow" style="color:#bdcbff">AUTOMOTIVE PROJECT</span><h2>One clear next move at a time.</h2></div><strong style="font-size:26px">${p.pct}%</strong></div><p>${p.done} / ${p.all} tracked items completed. This is your personal checklist, not verified Git/GitHub status.</p><div class="meter" style="margin-top:15px"><div style="width:${p.pct}%"></div></div></section><div class="section-head"><h2 class="section-title">Strategic game plan</h2><button class="btn" data-act="edit-strategy">✎ Edit strategy</button></div><div class="strategy-grid">${[['vision','Vision'],['focus','Current focus'],['next','Next move'],['risk','Guardrails / risks']].map(([key,label])=>`<div class="strategy-box"><div class="heading">${label}</div><div class="body">${cleanText(data.strategy[key]||'Not set')}</div></div>`).join('')}</div><section class="card card-pad" style="margin-top:18px"><div class="card-head"><h3>↗ Next Velora actions</h3><span class="pill velora">Manual project tracking</span></div>${veloraNextActions().length?veloraNextActions().map(item=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(item.title)}</div><div class="item-sub">${item.due?`Target ${esc(shortDate(item.due))}`:'No target date yet'}</div></div><div class="item-actions"><span class="pill ${esc(item.status)}">${esc(item.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(item.id)}">Edit</button></div></div>`).join(''):empty('◈','No active milestones yet. Add a verified next action before you start work.')}</section><div class="section-head"><h2 class="section-title">Roadmap & milestones</h2></div><div class="toolbar">${[['all','All'],['planned','Planned'],['doing','In progress'],['blocked','Blocked'],['done','Done']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="project-filter" data-value="${k}" aria-pressed="${projectFilter===k}">${v}</button>`).join('')}</div><section class="card list-card">${items.length?items.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.title)}</div><div class="item-sub">${p.due?shortDate(p.due):'No target date'}${p.notes?' • '+esc(p.notes.slice(0,90)):''}</div></div><div class="item-actions"><span class="pill ${esc(p.status)}">${esc(p.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(p.id)}">✎</button></div></div>`).join(''):empty('◈','Add milestones like validation, automotive UI, release checklist, or deployment planning.')}</section><p class="note" style="margin-top:15px"><strong>Safety rule:</strong> A milestone marked “Done” here is only a personal update. Code reviews, tenant isolation, tests, approvals, and actual deployment must be verified separately in Velora.</p>`}
-function calEvents(day){return [...data.tasks.filter(t=>t.due===day).map(t=>({kind:'task',label:t.title,done:t.status==='done'})),...orderedBills().filter(b=>billNextDate(b)===day).map(b=>({kind:'bill',label:`${b.name} • ${money(b.amount)}`})),...data.projectItems.filter(p=>p.due===day).map(p=>({kind:'project',label:`Velora: ${p.title}`,done:p.status==='done'}))]}
-function calendarPage(){const [yr,mo]=calMonth.split('-').map(Number),first=new Date(yr,mo-1,1),days=new Date(yr,mo,0).getDate(),offset=(first.getDay()+6)%7;const cells=[];for(let i=0;i<offset;i++)cells.push('<div class="cal-day blank"></div>');for(let d=1;d<=days;d++){const date=`${yr}-${pad(mo)}-${pad(d)}`,e=calEvents(date);cells.push(`<button class="cal-day ${date===localDate()?'today':''} ${selectedCalDate===date?'selected':''}" data-act="cal-day" data-date="${date}" aria-label="${shortDate(date)} ${e.length} items">${d}<div class="dots">${e.slice(0,4).map(x=>`<span class="dot ${x.kind==='bill'?'bills':''}"></span>`).join('')}</div></button>`)}const ev=calEvents(selectedCalDate);return `<div class="welcome"><div><h2>Calendar & deadlines</h2><p>See tasks, payments, and Velora milestones together.</p></div><button class="btn btn-primary" data-act="new-task">＋ Plan task</button></div><div class="calendar-wrap"><section class="card calendar-card"><div class="calendar-header"><button class="btn btn-small" data-act="cal-prev" aria-label="Previous month">←</button><strong>${first.toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</strong><button class="btn btn-small" data-act="cal-next" aria-label="Next month">→</button></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="cal-weekday">${x}</div>`).join('')}${cells.join('')}</div></section><section class="card card-pad"><div class="card-head"><h3>${shortDate(selectedCalDate)}</h3><button class="btn btn-small" data-act="cal-today">Today</button></div>${ev.length?ev.map(x=>`<div class="row-item"><span class="pill ${x.kind==='bill'?'soon':x.done?'done':'velora'}">${esc(x.kind)}</span><div class="item-title">${esc(x.label)}</div></div>`).join(''):empty('▦','No scheduled items on this date.')}</section></div><p class="note" style="margin-top:15px">Reminders in version 1 appear inside the dashboard and calendar. Background push notifications and phone alarms are not yet supported.</p>`}
+function financeOverview(ft){
+ const day=localDate(),hist=data.settings.dailyAccountHistory,saved=Array.isArray(hist)&&hist.find(x=>x?.date===day);
+ const g=grabDaySummary(day),goal=Math.max(0,Number(data.settings.dailyGrabGoal)||0),bs=weekBillSummary();
+ const tile=(label,value,line,link,action,tone='')=>`<button type="button" class="f544-tile ${tone}" data-fjump="${link}"><span>${label}</span><strong>${value}</strong><small>${line}</small><b>${action} &rarr;</b></button>`;
+ return `<header class="f544-head"><div><span class="eyebrow">FINANCE / ${day}</span><h2>Money overview</h2></div><button class="btn btn-primary" data-act="new-transaction">+ Add record</button></header>
+ <div class="f544-grid">
+ ${tile('Balances today',saved?money(['grab','gcash','cash'].reduce((s,k)=>s+(Number(saved[k])||0),0)):'No entry',saved?`Grab ${money(saved.grab)} &middot; GCash ${money(saved.gcash)} &middot; Cash ${money(saved.cash)}`:'Enter Grab, GCash and cash balances.','accounts','Update balances')}
+ ${tile('Grab net today',money(g.net),goal?(g.net>=goal?'Target reached':money(goal-g.net)+' to target'):'Income less fuel and Grab costs','grab','Grab details',g.net<0?'loss':'mint')}
+ ${tile('Bills due in 7 days',money(bs.dueAmount),bs.overdue.length?money(bs.overdueAmount)+' overdue separately':bs.upcoming.length+' scheduled &middot; None overdue','records','Bills & records',bs.overdue.length?'loss':'')}
+ ${tile('Monthly net',money(ft.income-ft.expense),`In ${money(ft.income)} &middot; Out ${money(ft.expense)}`,'budget','Budget & goals',ft.income<ft.expense?'loss':'mint')}
+ </div><div class="f544-fast"><button class="btn" data-act="grab-income">+ Grab income</button><button class="btn" data-act="grab-fuel">+ Fuel</button><button class="btn" data-act="new-bill">+ Bill</button></div>`
+}
+const financeOpen=new Set();
+function financeGroup(id,title,html){
+ return `<details class="f544-group" id="fin-${id}" ${financeOpen.has(id)?'open':''}><summary>${title}</summary>${html}</details>`
+}
+(function financeEvents(){
+document.addEventListener('toggle',e=>{
+ if(e.target.matches?.('.f544-group'))financeOpen[e.target.open?'add':'delete'](e.target.id.slice(4))
+},true);
+document.addEventListener('click',e=>{
+ const key=e.target.closest('[data-fjump]')?.dataset.fjump;
+ if(!key)return;
+ const target=document.getElementById('fin-'+key);
+ target.open=true;financeOpen.add(key);target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'})
+})
+})();
+function debts545(){return Array.isArray(data.settings.debts545)?data.settings.debts545:[]}
+function remaining545(d){return d.start-d.moves.reduce((s,m)=>s+m.cents,0)}
+function debtPanel545(){
+ const rows=debts545(),active=rows.filter(d=>remaining545(d)>0),left=active.reduce((s,d)=>s+remaining545(d),0);
+ const target=active.length?active.every(d=>d.target)?active.map(d=>d.target).sort().pop():'Set a date for each active debt':rows.length?'All tracked balances cleared':'No debts entered';
+ const cards=rows.map((d,i)=>{
+ const balance=remaining545(d),pct=balance?Math.floor((d.start-balance)*100/d.start):100;
+ return `<article class="card card-pad debt545"><div class="flex-between"><h3>${esc(d.name)}</h3><button class="btn btn-small" data-dedit="${i}">Edit</button></div><strong>${money(balance/100)} remaining</strong><progress value="${pct}" max="100" aria-label="Paid percentage"></progress><p>${pct}% paid &middot; ${money((d.start-balance)/100)} of ${money(d.start/100)}</p><p>${!balance?'Cleared':d.target?(d.target<localDate()?'Past target &middot; ':'Target &middot; ')+esc(d.target):'No target date'}</p>
+ ${balance?`<button class="btn btn-primary" data-dpay="${i}">Record principal payment</button>`:''}
+ ${d.moves.length?`<details><summary>Payment history (${d.moves.length})</summary>${d.moves.map((m,j)=>`<p>${esc(m.date)} &middot; ${money(m.cents/100)} <button class="btn btn-small" data-dundo="${i},${j}">Undo</button></p>`).reverse().join('')}</details>`:''}</article>`
+ }).join('');
+ return financeGroup('debts','Debts & savings'+(rows.length?' &middot; '+money(left/100)+' owed':''),`<div class="debt545"><div class="flex-between"><h3>${money(left/100)} outstanding</h3><button class="btn btn-primary" data-dedit="new">+ Debt</button></div><p>Debt-free target &middot; ${esc(target)}</p><small>Based on dates you set. Payments here reduce principal only. Log the actual expense once in Bills or Transactions.</small></div>${cards}${savingsMiniPanel()}`)
+}
+function debtActions545(){
+ document.addEventListener('click',e=>{
+ const summary=e.target.closest('#fin-debts > summary');
+ if(summary&&!summary.parentElement.open&&window.innerWidth<=760)requestAnimationFrame(()=>summary.parentElement?.scrollIntoView({block:'start',behavior:'instant'}))
+ });
+ function commit(rows){
+ const old=data.settings.debts545;data.settings.debts545=rows;
+ if(!save()){data.settings.debts545=old;return}
+ close();financeOpen.add('debts');$('#fin-debts').outerHTML=debtPanel545()
+ }
+ document.addEventListener('click',e=>{
+ const b=e.target.closest('#fin-debts button');if(!b)return;
+ const {dedit,dpay,dundo}=b.dataset,rows=debts545().slice();
+ if(dundo!==undefined){const [i,j]=dundo.split(',').map(Number);if(confirm('Undo this principal payment? Expense records stay unchanged.')){rows[i]={...rows[i],moves:rows[i].moves.filter((_,k)=>k!==j)};commit(rows)}return}
+ if(dedit===undefined&&dpay===undefined)return;
+ const pay=dpay!==undefined,i=dedit==='new'?rows.length:Number(dedit??dpay),d=rows[i]||{name:'',start:0,moves:[]};
+ const min=pay?1:Math.max(1,d.start-remaining545(d));
+ modal(pay?'Principal payment':rows[i]?'Edit debt':'Add debt',`<form id="debt545-form">${pay?`<p>${esc(d.name)} &middot; ${money(remaining545(d)/100)} remaining</p><p>Exclude interest and renewal fees. This will not create an expense.</p>`:`<label>Debt name<input class="field" name="title" required maxlength="80" pattern=".*\\S.*" value="${esc(d.name)}"></label>`}
+ <label>${pay?'Principal paid':'Starting balance before tracked payments'} (PHP)<input class="field" type="number" name="amount" required step="0.01" min="${min/100}" max="${pay?remaining545(d)/100:999999999}" value="${pay||!d.start?'':d.start/100}"></label>
+ <label>${pay?'Payment date':'Target payoff date (optional)'}<input class="field" name="day" type="date" ${pay?`required max="${localDate()}" value="${localDate()}"`:`value="${esc(d.target||'')}"`}></label>
+ <button class="btn btn-primary">Save</button>${!pay&&rows[i]?'<button type="button" class="btn" data-dremove>Remove debt</button>':''}</form>`);
+ const form=$('#debt545-form');
+ form.onsubmit=ev=>{ev.preventDefault();const f=new FormData(form),cents=Math.round(Number(f.get('amount'))*100),date=f.get('day');
+ rows[i]=pay?{...d,moves:[...d.moves,{date,cents}]}:{...d,start:cents,name:f.get('title').trim(),target:date};commit(rows)};
+ const remove=form.querySelector('[data-dremove]');if(remove)remove.onclick=()=>{if(confirm('Remove this debt and its payment history?')){rows.splice(i,1);commit(rows)}}
+ })
+}
+debtActions545();
+function quotaDates547(p){
+ return Array.from({length:30},(_,i)=>shiftDays(p.start,i))
+}
+function quota547(p,v){
+ const days=v.days.length, cents=n=>Math.round(Number(n)*100);
+ const bills=[...p.overdue,...p.upcoming],total=bills.reduce((s,b)=>s+cents(b.amount),0);
+ const gap=Math.max(0,total+cents(v.debt)+cents(v.savings)+cents(v.other)-cents(v.cash));
+ const net=days?Math.ceil(gap/(100*days)):null;
+ let due=0,warning='';
+ for(const b of bills){
+ due+=cents(b.amount);
+ const before=v.days.filter(d=>d<b.due).length;
+ const missing=due-cents(v.cash)-before*(net||0)*100;
+ if(missing>0){warning=`${money(missing/100)} short before ${esc(b.due)} at this pace. Check payment timing.`;break}
+ }
+ return `<div class="fund546-grid"><div>Still needed<strong>${money(gap/100)}</strong></div><div>Net / Grab day<strong>${days?money(net):'&mdash;'}</strong></div><div>Gross / Grab day<strong>${days?money(net+cents(v.cost)/100):'&mdash;'}</strong></div></div><p>${days?`${days} workdays &middot; Net rounded up to whole pesos. Gross includes daily Grab costs.`:'Select at least one Grab day.'}</p>${warning?`<p class="q547-alert">${warning}</p>`:''}`
+}
+function quotaPanel547(){
+ const p=budgetForecast(30),s=data.settings.quota547||{},dates=quotaDates547(p);
+ const v={debt:s.debt||0,savings:s.savings||0,other:s.other||0,cash:s.asOf===p.start?s.cash:0,cost:s.cost||0,days:dates.filter(d=>s.calendar?.[d]??![1,2].includes(parseDate(d).getDay()))};
+ const inputs=[['debt','Extra debt payments'],['savings','Savings to set aside'],['other','Other living costs'],['cash','Available cash today'],['cost','Grab costs per workday']];
+ const list=[...p.overdue,...p.upcoming].map(b=>`<p>${esc(b.due)} &middot; ${esc(b.name)} &middot; ${money(b.amount)}</p>`).join('');
+ return financeGroup('quota','Daily quota calculator',`<form class="fund546" id="quota547" data-start="${p.start}"><span class="eyebrow">30 DAYS / ${p.start} &ndash; ${p.end}</span><h3>Grab income plan</h3>
+ <details><summary>Bills &middot; ${money(p.total)} including ${money(p.overdueAmount)} overdue</summary>${list||'<p>No scheduled payments.</p>'}</details>
+ ${p.overdue.length?'<p class="q547-alert">Each overdue bill appears once. Check for additional missed or upcoming installments.</p>':''}
+ <p>Enter 30-day amounts in PHP. Exclude payments already listed above. Use only available cash outside your Grab reserve and unsettled COD. Cash resets daily.</p>
+ <div class="fund546-grid">${inputs.map(([k,t])=>`<label class="input-label">${t}<input name="${k}" class="field" type="number" min="0" max="1000000000" step="0.01" required value="${esc(v[k])}"></label>`).join('')}</div>
+ <p>Grab days &middot; Tap dates to change. New dates default to Wed&ndash;Sun.</p><div class="q547-days">${dates.map(d=>`<label><input type="checkbox" name="work" value="${d}" ${v.days.includes(d)?'checked':''}><span>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseDate(d).getDay()]}<br>${d.slice(5)}</span></label>`).join('')}</div>
+ <div id="quota547-result" aria-live="polite">${quota547(p,v)}</div><button class="btn btn-primary" type="submit">Save plan</button><p id="quota547-note">Planning only. Your daily Grab goal and transaction records stay unchanged.</p></form>`)
+}
+function bindQuota547(){
+ function recalc(e){
+ const f=e.target.closest('#quota547');if(!f)return;
+ const saving=e.type==='submit';if(saving)e.preventDefault();
+ const note=$('#quota547-note'),result=$('#quota547-result');
+ if(f.dataset.start!==localDate()){result.textContent='Reload Finance for the new day.';return}
+ const fd=new FormData(f),days=fd.getAll('work'),v={days};
+ for(const k of ['debt','savings','other','cash','cost']){
+ if(!f.elements[k].validity.valid){result.textContent='Complete all amounts with non-negative values.';note.textContent='Unsaved';return}
+ v[k]=Number(fd.get(k))
+ }
+ const p=budgetForecast(30);result.innerHTML=quota547(p,v);note.textContent='Unsaved preview';
+ if(!saving||!days.length)return;
+ const old=data.settings.quota547;
+ data.settings.quota547={...v,asOf:p.start,calendar:Object.fromEntries([...Object.entries(old?.calendar||{}).filter(([d])=>d>=shiftDays(p.start,-6)&&d<p.start),...quotaDates547(p).map(d=>[d,days.includes(d)])])};
+ if(!save()){data.settings.quota547=old;note.textContent='Save failed.';return}
+ note.textContent='Plan saved. Your daily Grab goal is unchanged.'
+ }
+ document.addEventListener('input',recalc);document.addEventListener('submit',recalc)
+}
+bindQuota547();
+function financePage(){const ft=financeTotals(),net=ft.income-ft.expense,goal=Math.max(0,Number(data.settings.monthlyGoal)||0),bills=orderedBills(),payments=[...data.billPayments].sort((a,b)=>byDate(b.date,a.date)).slice(0,5);let tx=[...data.transactions].sort((a,b)=>byDate(b.date,a.date));if(transactionFilter==='month')tx=tx.filter(x=>monthKey(x.date)===monthKey(localDate()));else if(transactionFilter==='income'||transactionFilter==='expense')tx=tx.filter(x=>x.type===transactionFilter);return dailyAccountsPanel()+financeGroup('optional','Optional tools & previous records',quotaPanel547()+debtPanel545()+financeGroup('grab','Grab earnings & costs',grabFinancePanel())+financeGroup('records','Bills, transactions & payments',`<div class="finance-split" style="margin-top:18px"><section class="card card-pad"><div class="card-head"><h3>▣ Bills & due dates</h3><button class="btn btn-primary btn-small" data-act="new-bill">＋ Add bill</button></div>${bills.length?bills.map(billRow).join(''):empty('▣','Add motorcycle, feeds, electric, phone, Wi-Fi, or any recurring bill.')}</section><section class="card card-pad"><div class="card-head"><h3>Recent money records</h3><select class="select-chip" id="transaction-filter" aria-label="Filter records"><option value="month" ${transactionFilter==='month'?'selected':''}>This month</option><option value="all" ${transactionFilter==='all'?'selected':''}>All time</option><option value="income" ${transactionFilter==='income'?'selected':''}>Income</option><option value="expense" ${transactionFilter==='expense'?'selected':''}>Expenses</option></select></div>${tx.length?tx.slice(0,35).map(t=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(t.category||'Other')}${t.note?' • '+esc(t.note.slice(0,60)):''}</div><div class="item-sub">${esc(shortDate(t.date))}${t.billPaymentId?' • Bill payment':''}</div></div><div class="item-actions"><strong class="small money-display ${t.type==='income'?'money-positive':'money-negative'}">${t.type==='income'?'+':'−'}${money(t.amount)}</strong>${t.billPaymentId?'':`<button class="btn btn-small" data-act="edit-transaction" data-id="${esc(t.id)}">✎</button>`}</div></div>`).join(''):empty('₱','No money records yet. Start with your first Grab earning or expense.')}</section></div><div class="section-head"><h2 class="section-title">Payment history</h2></div><section class="card list-card">${payments.length?payments.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.billName||'Bill')} • ${money(p.amount)}</div><div class="item-sub">Paid ${shortDate(p.date)} • Scheduled ${shortDate(p.dueDate)}</div></div><button class="btn btn-small" data-act="undo-bill" data-id="${esc(p.id)}">Undo</button></div>`).join(''):empty('✓','Your paid bills will appear here.')}</section><p class="note warn" style="margin-top:15px"><strong>Financial note:</strong> Monthly net is income minus logged expenses, not your bank or GCash balance. When you tap Pay on a bill, its amount is automatically logged as an expense. Don't add that payment twice.</p>`)+financeGroup('budget','Monthly target & budget',`<section class="card card-pad" style="margin-top:18px"><div class="flex-between"><h3 style="margin:0;font-size:16px">Monthly income target</h3><button class="btn btn-small" data-act="edit-goal">✎ Set target</button></div><div class="flex-between" style="margin:12px 0 9px"><strong>${money(ft.income)} <span class="muted small">of ${goal?money(goal):'no target set'}</span></strong><span class="pill">${goal?Math.min(100,Math.round(ft.income/goal*100))+'%':'—'}</span></div><div class="meter"><div style="width:${goal?Math.min(100,ft.income/goal*100):0}%"></div></div>${goal?`<div class="small muted" style="margin-top:9px">${money(Math.max(0,goal-ft.income))} remaining to target</div>`:''}</section>`+smartBudgetPanel())+financeGroup('week','Weekly cash flow & bill forecast',weeklyMoneyOverview()+billPressurePanel())+`<button class="btn" data-act="new-transaction">Add transaction</button>`)}
+function ideasPage(){const ideas=[...data.ideas].filter(i=>ideaFilter==='all'||i.status===ideaFilter).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));return `<div class="welcome"><div><h2>Idea Vault</h2><p>Capture now, organize later. Turn ideas into real action.</p></div><button class="btn btn-primary" data-act="new-idea">＋ Capture idea</button></div><div class="toolbar">${[['all','All'],['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="idea-filter" data-value="${k}" aria-pressed="${ideaFilter===k}">${v}</button>`).join('')}</div><div class="idea-grid">${ideas.length?ideas.map(i=>`<section class="card idea-card"><div class="flex-between"><span class="pill ${i.status==='actioned'?'done':''}">${esc(i.status||'inbox')}</span><span class="muted small">${esc(i.category||'General')}</span></div><h3>${esc(i.title)}</h3><p>${esc(i.details||'No details yet.')}</p><div class="foot"><button class="btn btn-small" data-act="edit-idea" data-id="${esc(i.id)}">✎ Edit</button><button class="btn btn-small" data-act="idea-task" data-id="${esc(i.id)}">☑ To task</button></div></section>`).join(''):empty('✦','Your next big idea starts here. Capture anything — Grab, business, or personal plans.')}</div>`}
+function veloraPage(){const p=projectProgress(),items=[...data.projectItems].filter(x=>projectFilter==='all'||x.status===projectFilter).sort((a,b)=>byDate(a.due,b.due));return `<div class="welcome"><div><h2>Velora — strategy & execution</h2><p>A personal roadmap and action list, kept separate from the real project repository.</p></div></div><section class="card project-hero"><div class="flex-between"><div><span class="eyebrow" style="color:#bdcbff">AUTOMOTIVE PROJECT</span><h2>One clear next move at a time.</h2></div><strong style="font-size:26px">${p.pct}%</strong></div><p>${p.done} / ${p.all} tracked items completed. This is your personal checklist, not verified Git/GitHub status.</p><div class="meter" style="margin-top:15px"><div style="width:${p.pct}%"></div></div></section><div class="section-head"><h2 class="section-title">Strategic game plan</h2><button class="btn" data-act="edit-strategy">✎ Edit strategy</button></div><div class="strategy-grid">${[['vision','Vision'],['focus','Current focus'],['next','Next move'],['risk','Guardrails / risks']].map(([key,label])=>`<div class="strategy-box"><div class="heading">${label}</div><div class="body">${cleanText(data.strategy[key]||'Not set')}</div></div>`).join('')}</div><section class="card card-pad" style="margin-top:18px"><div class="card-head"><h3>↗ Next Velora actions</h3><span class="pill velora">Manual project tracking</span></div>${veloraNextActions().length?veloraNextActions().map(item=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(item.title)}</div><div class="item-sub">${item.due?`Target ${esc(shortDate(item.due))}`:'No target date yet'}</div></div><div class="item-actions"><span class="pill ${esc(item.status)}">${esc(item.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(item.id)}">Edit</button></div></div>`).join(''):empty('◈','No active milestones yet. Add a verified next action before you start work.')}</section><div class="section-head"><h2 class="section-title">Roadmap & milestones</h2></div><div class="toolbar">${[['all','All'],['planned','Planned'],['doing','In progress'],['blocked','Blocked'],['done','Done']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="project-filter" data-value="${k}" aria-pressed="${projectFilter===k}">${v}</button>`).join('')}</div><section class="card list-card">${items.length?items.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.title)}</div><div class="item-sub">${p.due?shortDate(p.due):'No target date'}${p.notes?' • '+esc(p.notes.slice(0,90)):''}</div></div><div class="item-actions"><span class="pill ${esc(p.status)}">${esc(p.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(p.id)}">✎</button></div></div>`).join(''):empty('◈','Add milestones like validation, automotive UI, release checklist, or deployment planning.')}</section><p class="note" style="margin-top:15px"><strong>Safety rule:</strong> A milestone marked “Done” here is only a personal update. Code reviews, tenant isolation, tests, approvals, and actual deployment must be verified separately in Velora.</p>`}
+function calEvents(day){return [...data.tasks.filter(t=>t.due===day).map(t=>({kind:'task',label:t.title,done:t.status==='done'})),...orderedBills().filter(b=>billNextDate(b)===day).map(b=>({kind:'bill',label:`${b.name} • ${money(b.amount)}`}))]}
+function calendarPage(){const [yr,mo]=calMonth.split('-').map(Number),first=new Date(yr,mo-1,1),days=new Date(yr,mo,0).getDate(),offset=(first.getDay()+6)%7;const cells=[];for(let i=0;i<offset;i++)cells.push('<div class="cal-day blank"></div>');for(let d=1;d<=days;d++){const date=`${yr}-${pad(mo)}-${pad(d)}`,e=calEvents(date);cells.push(`<button class="cal-day ${date===localDate()?'today':''} ${selectedCalDate===date?'selected':''}" data-act="cal-day" data-date="${date}" aria-label="${shortDate(date)} ${e.length} items">${d}<div class="dots">${e.slice(0,4).map(x=>`<span class="dot ${x.kind==='bill'?'bills':''}"></span>`).join('')}</div></button>`)}const ev=calEvents(selectedCalDate);return `<div class="welcome"><div><h2>Calendar & deadlines</h2><p>See tasks and payments together.</p></div><button class="btn btn-primary" data-act="new-task">＋ Plan task</button></div><div class="calendar-wrap"><section class="card calendar-card"><div class="calendar-header"><button class="btn btn-small" data-act="cal-prev" aria-label="Previous month">←</button><strong>${first.toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</strong><button class="btn btn-small" data-act="cal-next" aria-label="Next month">→</button></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="cal-weekday">${x}</div>`).join('')}${cells.join('')}</div></section><section class="card card-pad"><div class="card-head"><h3>${shortDate(selectedCalDate)}</h3><button class="btn btn-small" data-act="cal-today">Today</button></div>${ev.length?ev.map(x=>`<div class="row-item"><span class="pill ${x.kind==='bill'?'soon':x.done?'done':'velora'}">${esc(x.kind)}</span><div class="item-title">${esc(x.label)}</div></div>`).join(''):empty('▦','No scheduled items on this date.')}</section></div><p class="note" style="margin-top:15px">Reminders in version 1 appear inside the dashboard and calendar. Background push notifications and phone alarms are not yet supported.</p>`}
 function journalPage(){
  const entries=[...data.journals].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
  return '<div class="welcome"><div><h2>Personal Journal</h2><p>Write what is on your mind, what you learned, and your next step.</p></div><button class="btn btn-primary" data-act="journal-new">+ New entry</button></div><section class="card card-pad"><p class="small muted">Your journal is private to this browser. Write freely, but avoid storing passwords or highly sensitive information.</p></section><div class="journal-list">'+(entries.length?entries.map(e=>'<article class="card journal-entry"><div class="journal-entry-head"><div><span class="eyebrow">'+esc(shortDate(e.date||localDate()))+'</span><h3>'+esc(e.title||'Daily thoughts')+'</h3></div><div class="item-actions"><button class="btn btn-small" data-act="journal-edit" data-id="'+esc(e.id)+'">Edit</button><button class="btn btn-small btn-danger" data-act="journal-delete" data-id="'+esc(e.id)+'">Delete</button></div></div><p>'+cleanText(e.content||'')+'</p></article>').join(''):empty('📓','Your journal starts here. Save your first entry when you are ready.') )+'</div>';
@@ -433,28 +1216,96 @@ async function prepareMotivationImage(file){
   if(!save())return;render();notify('Motivation picture saved on this device.');
  }catch(e){console.error(e);notify('Could not process this picture. Try another image format.')}
 }
-function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>Customize ENAL OS and keep a copy of your information.</p></div></div><div class="settings-grid">${backupStatusPanel()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
+function appearance573(){const choice=data.settings.appearance573;return ['light','dark','system'].includes(choice)?choice:'dark'}
+function applyAppearance573(){
+ const choice=appearance573(),light=choice==='light'||(choice==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);
+ document.documentElement.dataset.theme573=light?'light':'dark';
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',light?'#f2f2f7':'#1c1c1e')
+}
+function appearancePanel573(){
+ const current=appearance573();
+ return `<section class="card settings-card appearance573"><h3>Appearance</h3><p>Choose how ENAL OS looks on this device.</p><fieldset><legend class="input-label">Color theme</legend>${[['light','Light','White and soft gray'],['dark','Dark','Black and graphite'],['system','System','Follow your device']].map(([key,title,desc])=>`<label><input type="radio" name="appearance573" value="${key}" ${current===key?'checked':''}><span class="preview573 ${key}"><i></i><b></b><b></b></span><span><strong>${title}</strong><small>${desc}</small></span></label>`).join('')}</fieldset><p class="small muted">Saved on this device. Your records stay unchanged.</p></section>`
+}
+document.addEventListener('change',e=>{
+ if(e.target.name!=='appearance573'||!['light','dark','system'].includes(e.target.value))return;
+ const old=data.settings.appearance573;data.settings.appearance573=e.target.value;
+ if(!save()){if(old===undefined)delete data.settings.appearance573;else data.settings.appearance573=old;render();return}
+ applyAppearance573();notify('Appearance updated.')
+});
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(appearance573()==='system')applyAppearance573()});
+
+function healthPanel577(){
+ const meta=readSaveMeta(),cp=readCheckpoint576(),recovery=getRecovery();
+ let bytes=0,readable=true;
+ try{for(const key of [KEY,RECOVERY_KEY,CHECKPOINT576,SAVE_META_KEY]){const val=localStorage.getItem(key);if(val!==null)bytes+=new Blob([val]).size}}catch{readable=false}
+ const storage=readable?(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':(bytes/1024).toFixed(1)+' KB'):'Unavailable';
+ const row=(label,value,detail)=>`<div class="health-row577"><div><strong>${label}</strong><small>${detail}</small></div><b>${esc(value)}</b></div>`;
+ const last=meta.lastBackupRequestedAt,age=Number.isFinite(Date.parse(last))?Math.max(0,Math.floor((Date.now()-Date.parse(last))/86400000)):null;
+ return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v5.8.0</span></div>
+ ${row('Local records',storageIssue?'Needs recovery':writeFailed?'Save failed':readable?'Readable':'Unavailable','Current browser storage')}
+ ${row('Record size',storage,'Approximate UTF-8 size, including local copies')}
+ ${row('Last saved',saveTimeLabel(meta.lastSavedAt),'Latest successful save recorded')}
+ ${row('Backup export',last&&age!==null?saveTimeLabel(last):'Not recorded',age===null?'Export a separate JSON file':age+' day(s) since export requested; file not verified')}
+ ${row('Local checkpoint',cp?saveTimeLabel(cp.createdAt):'None','Same device only')}
+ ${row('Pre-change recovery',recovery?saveTimeLabel(recovery.createdAt):'None','Before reset, import or restore')}
+ <div class="health-row577"><div><strong>Connection</strong><small>Browser signal, not a server test</small></div><b data-online577>Checking...</b></div>
+ <div class="health-row577"><div><strong>Offline readiness</strong><small>Current version cache and service worker</small></div><b data-cache577>Checking...</b></div>
+ <div class="section-actions"><button class="btn" data-refresh577>Check again</button><button class="btn" data-update577>Check for app update</button></div><p class="small muted" data-health-message577 role="status"></p>
+ <p class="small muted">No cloud sync. Local records are not encrypted. Offline readiness does not guarantee that the browser will retain cached files.</p></section>`
+}
+async function inspectHealth577(){
+ const el=document.getElementById('health577');if(!el)return;
+ el.querySelector('[data-online577]').textContent=navigator.onLine?'Online signal':'Offline';
+ const label=el.querySelector('[data-cache577]');
+ label.textContent='Checking...';
+ try{
+ if(!('serviceWorker'in navigator)||!('caches'in window)){label.textContent='Not supported';return}
+ const cacheName='enal-os-app-shell-v5.8.0-20261215';
+ if(!(await caches.keys()).includes(cacheName)){label.textContent='Not cached yet';return}
+ const cache=await caches.open(cacheName),files=['index.html','app.js?v=5.8.0','styles.css?v=5.8.0','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+ const complete=(await Promise.all(files.map(f=>cache.match(new URL(f,location.href))))).every(Boolean);
+ if(!complete){label.textContent='Incomplete cache';return}
+ const controller=navigator.serviceWorker.controller;if(!controller){label.textContent='Awaiting activation';return}
+ const version=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null)},1000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};try{controller.postMessage('ENAL_VERSION',[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(null)}});
+ label.textContent=version==='5.8.0'?'Ready':version?'Reopen to align versions':'Controller version unverified'
+ }catch{label.textContent='Check unavailable'}
+}
+document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-refresh577]')){render();return}
+ const b=e.target.closest('[data-update577]');if(!b)return;
+ const status=document.querySelector('[data-health-message577]');if(!status)return;
+ if(!navigator.onLine){status.textContent='Offline. Connect to the internet before checking for updates.';return}
+ b.disabled=true;status.textContent='Checking installed service worker...';
+ try{
+ const reg=await navigator.serviceWorker?.getRegistration();if(!reg){status.textContent='No registered service worker yet.';return}
+ await reg.update();status.textContent=reg.installing||reg.waiting?'Update detected. Reopen the app after installation.':'Check completed. Reopen the app if a newer version is available.'
+ }catch{status.textContent='Update check failed. Try again when connected.'}finally{b.disabled=false;inspectHealth577()}
+});
+window.addEventListener('online',inspectHealth577);window.addEventListener('offline',inspectHealth577);
+navigator.serviceWorker?.addEventListener('controllerchange',inspectHealth577);
+
+function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v5.8.0 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
 function modal(title,content){$('#dialog-root').innerHTML=`<div class="dialog-overlay" data-act="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="dialog-close" type="button" data-act="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">${content}</div></div></div>`;setTimeout(()=>$('#dialog-root .field')?.focus(),30)}
 const footer=(button='Save')=>`<div class="dialog-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit">${esc(button)}</button></div>`;
 const option=(v,label,selected)=>`<option value="${esc(v)}" ${String(selected)===String(v)?'selected':''}>${esc(label)}</option>`;
-function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Review Velora roadmap" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${[['personal','Personal'],['grab','Grab'],['velora','Velora'],['finance','Finance'],['other','Other']].map(x=>option(...x,t.project)).join('')}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat">${[['none','Does not repeat'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(x=>option(...x,t.repeat)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`)}
+function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Plan tomorrow" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${(t.id&&t.project&&!cats556.some(x=>x[0]===t.project)?option(t.project,'Keep existing: '+t.project,t.project):'')+catMenu556(t.project)}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat">${[['none','Does not repeat'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(x=>option(...x,t.repeat)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`)}
 function transactionForm(t){t=t||{type:'income',amount:'',date:localDate(),category:'Grab',note:''};modal(t.id?'Edit money record':'Record income or expense',`<form id="entity-form" data-entity="transaction" data-id="${esc(t.id||'')}"><div class="form-grid"><div class="input-group"><label class="input-label">Type</label><select class="field" name="type">${[['income','Income (+)'],['expense','Expense (−)']].map(x=>option(...x,t.type)).join('')}</select></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" required min="0.01" step="0.01" placeholder="1500" value="${esc(t.amount)}"></div><div class="input-group"><label class="input-label">Date</label><input class="field" type="date" name="date" required value="${esc(t.date)}"></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['Grab','BYD','Other income','Fuel','Grab Fuel','Grab expense','Food','Pigs Feed','Motor','Bills','Load','Personal','Velora','Other'].map(x=>option(x,x,t.category)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="note" maxlength="500" placeholder="e.g. net Grab earnings; Gixxer fuel">${esc(t.note)}</textarea></div></div>${t.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-transaction" data-id="${esc(t.id)}">Delete record</button>`:''}${footer()}</form>`)}
 function billForm(b){b=b||{name:'',amount:'',nextDue:localDate(),cycle:'monthly',intervalDays:4,category:'Bills',active:true};modal(b.id?'Edit recurring bill':'Add recurring bill',`<form id="entity-form" data-entity="bill" data-id="${esc(b.id||'')}"><div class="form-grid"><div class="input-group full"><label class="input-label">Bill name *</label><input class="field" name="name" maxlength="100" required value="${esc(b.name)}" placeholder="e.g. Motor installment / Pigs feed"></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" min="0.01" step="0.01" required value="${esc(b.amount)}"></div><div class="input-group"><label class="input-label">Next scheduled due date *</label><input class="field" type="date" name="nextDue" required value="${esc(b.nextDue)}"></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="cycle">${[['monthly','Monthly'],['weekly','Every 7 days'],['interval','Every N days']].map(x=>option(...x,b.cycle)).join('')}</select></div><div class="input-group"><label class="input-label">N days (if applicable)</label><input class="field" type="number" name="intervalDays" min="1" max="365" value="${esc(b.intervalDays||4)}"></div><div class="input-group full"><label class="input-label">Expense category</label><select class="field" name="category">${['Bills','Pigs Feed','Motor','Fuel','Food','Load','Personal','Velora','Other'].map(x=>option(x,x,b.category)).join('')}</select></div></div><p class="small muted">The next due date moves forward only when you record a payment. Overdue scheduled payments stay visible.</p>${b.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-bill" data-id="${esc(b.id)}">Delete bill</button>`:''}${footer()}</form>`)}
 function ideaForm(i){i=i||{title:'',details:'',category:'General',status:'inbox'};modal(i.id?'Edit idea':'Capture an idea',`<form id="entity-form" data-entity="idea" data-id="${esc(i.id||'')}"><div class="input-group"><label class="input-label">Idea title *</label><input class="field" name="title" maxlength="120" required value="${esc(i.title)}" placeholder="e.g. Voice note for Grab trips"></div><div class="form-grid"><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['General','Velora','Grab','Business','Personal','Finance','App feature'].map(x=>option(x,x,i.category)).join('')}</select></div><div class="input-group"><label class="input-label">Status</label><select class="field" name="status">${[['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(x=>option(...x,i.status)).join('')}</select></div><div class="input-group full"><label class="input-label">Describe the idea</label><textarea class="field" name="details" maxlength="4000" placeholder="What is the idea? How can it help you?">${esc(i.details)}</textarea></div></div>${i.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-idea" data-id="${esc(i.id)}">Delete idea</button>`:''}${footer()}</form>`)}
 function projectForm(p){p=p||{title:'',due:'',status:'planned',notes:''};modal(p.id?'Edit Velora milestone':'Add Velora milestone',`<form id="entity-form" data-entity="project" data-id="${esc(p.id||'')}"><div class="input-group"><label class="input-label">Milestone / next action *</label><input class="field" name="title" maxlength="150" required value="${esc(p.title)}" placeholder="e.g. Verify Automotive tenant isolation tests"></div><div class="form-grid"><div class="input-group"><label class="input-label">Status</label><select class="field" name="status">${[['planned','Planned'],['doing','In progress'],['blocked','Blocked'],['done','Done']].map(x=>option(...x,p.status)).join('')}</select></div><div class="input-group"><label class="input-label">Target date</label><input class="field" type="date" name="due" value="${esc(p.due||'')}"></div><div class="input-group full"><label class="input-label">Notes / acceptance evidence</label><textarea class="field" name="notes" maxlength="4000" placeholder="What will count as done? Any blockers?">${esc(p.notes)}</textarea></div></div>${p.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-project" data-id="${esc(p.id)}">Delete milestone</button>`:''}${footer()}</form>`)}
 function strategyForm(){modal('Edit Velora game plan',`<form id="entity-form" data-entity="strategy">${[['vision','Vision / destination'],['focus','Current focus'],['next','Next verified action'],['risk','Guardrails / risks']].map(([k,v])=>`<div class="input-group"><label class="input-label">${v}</label><textarea class="field" name="${k}" maxlength="2000">${esc(data.strategy[k]||'')}</textarea></div>`).join('')}${footer()}</form>`)}
 function goalForm(){modal('Set monthly income target',`<form id="entity-form" data-entity="goal"><div class="input-group"><label class="input-label">Monthly income target (₱)</label><input class="field" type="number" min="0" step="0.01" name="monthlyGoal" required value="${Number(data.settings.monthlyGoal)||0}"></div>${footer()}</form>`)}
-function quickMenu(){modal('Quick capture',`<div class="quick-grid mobile-quick-grid"><button class="btn btn-primary" data-act="grab-income">＋ Grab income</button><button class="btn" data-act="grab-fuel">＋ Grab fuel</button><button class="btn" data-act="grab-cost">＋ Grab expense</button><button class="btn" data-act="new-transaction">₱ Other money</button><button class="btn" data-act="new-task">☑ New task</button><button class="btn" data-act="new-bill">▣ Recurring bill</button><button class="btn" data-act="new-idea">✦ New idea</button><button class="btn" data-act="new-project">◈ Velora milestone</button><button class="btn" data-act="savings-new">◎ Savings goal</button><button class="btn" data-act="edit-strategy">✎ Game plan</button></div><p class="small muted" style="margin:12px 0 0">Record entries only while parked or stationary. Your information stays on this device.</p>`)}
-function moreMenu(){modal('All sections',`<div class="quick-grid">${NAV.map(([p,icon,name])=>`<button class="btn" data-act="nav" data-page="${p}">${icon} ${name}</button>`).join('')}</div><p class="small muted" style="margin:12px 0 0">Use the bottom navigation to return to Home, Tasks, Money, or Calendar.</p>`)}
+function quickMenu(){modal('Quick capture',`<div class="quick-grid mobile-quick-grid"><button class="btn btn-primary" data-act="grab-income">＋ Grab income</button><button class="btn" data-act="grab-fuel">＋ Grab fuel</button><button class="btn" data-act="grab-cost">＋ Grab expense</button><button class="btn" data-act="grab-food">+ Food / personal</button><button class="btn" data-act="new-transaction">₱ Other money</button><button class="btn" data-act="new-task">☑ New task</button><button class="btn" data-act="new-bill">▣ Recurring bill</button><button class="btn" data-act="new-idea">✦ New idea</button><button class="btn" data-act="savings-new">◎ Savings goal</button><button class="btn" data-act="edit-strategy">✎ Game plan</button></div><p class="small muted" style="margin:12px 0 0">Record entries only while parked or stationary. Your information stays on this device.</p>`)}
+
 function close(){if($('#dialog-root'))$('#dialog-root').innerHTML=''}
 function checkForm(form){if(!form.reportValidity())return false;return true}
-function formSave(form){if(!checkForm(form))return;const fd=new FormData(form),type=form.dataset.entity,editId=form.dataset.id,now=new Date().toISOString(),get=(k)=>String(fd.get(k)||'').trim();if(type==='daily-review'){
+function formSave(form){if(!checkForm(form))return;let before;try{before=JSON.stringify(data)}catch(e){notify('Cannot safely prepare this save. No changes were made.');console.error(e);return}const fd=new FormData(form),type=form.dataset.entity,editId=form.dataset.id,now=new Date().toISOString(),get=(k)=>String(fd.get(k)||'').trim();if(type==='daily-review'){
  const clean=k=>get(k).slice(0,500),win=clean('win'),blocker=clean('blocker'),nextStep=clean('nextStep'),date=localDate();
  if(!data.settings||typeof data.settings!=="object")data.settings={};
  let records=dailyReviewRecords().filter(x=>x.date!==date);
  records.push({date,win,blocker,nextStep,updatedAt:now});
  data.settings.dailyReviews=records.sort((a,b)=>a.date.localeCompare(b.date)).slice(-30);
-}else if(type==='journal'){const title=get('title').slice(0,100),date=get('date'),content=get('content');if(!date||isNaN(parseDate(date))||!content)return notify('Add a valid date and journal entry.');const prev=data.journals.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:title||'Daily thoughts',date,content:content.slice(0,6000),createdAt:prev?.createdAt||now,updatedAt:now};if(prev)Object.assign(prev,item);else data.journals.push(item)}else if(type==='routine'){const title=get('title'),time=get('time'),category=get('category'),active=get('active')==='yes';if(!title||title.length>100||(time&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)))return notify('Invalid routine name or time.');const previous=data.routines.find(x=>x.id===editId);const value={...previous,id:previous?.id||id(),title,category,time,active,createdAt:previous?.createdAt||now};if(previous)Object.assign(previous,value);else data.routines.push(value)}else if(type==='savings-goal'){
+}else if(type==='journal'){const title=get('title').slice(0,100),date=get('date'),content=get('content');if(!date||isNaN(parseDate(date))||!content)return notify('Add a valid date and journal entry.');const prev=data.journals.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:title||'Daily thoughts',date,content:content.slice(0,6000),createdAt:prev?.createdAt||now,updatedAt:now};if(prev)Object.assign(prev,item);else data.journals.push(item)}else if(type==='routine'){const title=get('title'),time=get('time'),category=get('category'),active=get('active')==='yes';if(!title||title.length>100||(time&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)))return notify('Invalid routine name or time.');const weekdays=fd.getAll('weekday558').map(Number);if(!weekdays.length){const field=form.querySelector('[name=weekday558]');field.setCustomValidity('Choose at least one day.');field.reportValidity();form.querySelector('.days558').onchange=()=>field.setCustomValidity('');return}const previous=data.routines.find(x=>x.id===editId);const value={...previous,id:previous?.id||id(),title,category,time,active,days558:weekdays,schedule559:record559(previous,weekdays,active),createdAt:previous?.createdAt||now};if(previous)Object.assign(previous,value);else data.routines.push(value)}else if(type==='savings-goal'){
  const title=get('title'),target=Number(get('target'));if(!title||!Number.isFinite(target)||target<=0||target>100000000)return notify('Invalid savings goal.');
  const prev=data.savingsGoals.find(g=>g.id===editId);const item={...prev,id:prev?.id||id(),title:title.slice(0,90),target,deadline:get('deadline'),notes:get('notes').slice(0,500),archived:prev?.archived||false,createdAt:prev?.createdAt||now};
  if(prev)Object.assign(prev,item);else data.savingsGoals.push(item);
@@ -464,7 +1315,7 @@ function formSave(form){if(!checkForm(form))return;const fd=new FormData(form),t
  if(movement==='withdraw'&&amount>savingBalance(goal.id))return notify('Withdrawal exceeds saved amount.');
  if(isNaN(parseDate(get('date'))))return notify('Invalid savings date.');
  data.savingsMoves.push({id:id(),goalId:goal.id,type:movement,amount,date:get('date'),note:get('note').slice(0,180),createdAt:now});
-}else if(type==='task'){const prev=data.tasks.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),due:get('due'),priority:get('priority'),project:get('project'),repeat:get('repeat'),notes:get('notes'),status:prev?.status||'todo',createdAt:prev?.createdAt||now,editedAt:prev?now:undefined};if(!item.title)return notify('Please enter a task title.');if(prev)Object.assign(prev,item);else data.tasks.push(item)}else if(type==='transaction'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter an amount above zero.');const prev=data.transactions.find(x=>x.id===editId);if(!prev){const date=get('date'),txType=get('type'),category=get('category'),note=get('note'),rounded=Math.round(amount*100)/100;const duplicate=data.transactions.find(x=>x.date===date&&x.type===txType&&Math.round((Number(x.amount)||0)*100)/100===rounded&&String(x.category||'')===category&&String(x.note||'').trim().toLowerCase()===note.trim().toLowerCase());if(duplicate&&!confirm('Possible duplicate money record found: '+txType+' '+money(rounded)+' on '+shortDate(date)+' ('+category+'). Save this record anyway? Choose Cancel to avoid a possible duplicate.'))return;}const item={...prev,id:prev?.id||id(),type:get('type'),amount,date:get('date'),category:get('category'),note:get('note'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.transactions.push(item)}else if(type==='bill'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter a valid bill amount.');const prev=data.bills.find(x=>x.id===editId);const due=get('nextDue'),intervalDays=Number(get('intervalDays'));if(!Number.isFinite(intervalDays)||intervalDays<1||intervalDays>365)return notify('Repeat interval must be 1–365 days.');const item={...prev,id:prev?.id||id(),name:get('name'),amount,nextDue:due,dueDay:prev?.dueDay||Number(due.slice(8)),cycle:get('cycle'),intervalDays,category:get('category'),active:true,createdAt:prev?.createdAt||now};if(prev){if(due!==prev.nextDue)item.dueDay=Number(due.slice(8));Object.assign(prev,item)}else data.bills.push(item)}else if(type==='idea'){const prev=data.ideas.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),details:get('details'),category:get('category'),status:get('status'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.ideas.push(item)}else if(type==='project'){const prev=data.projectItems.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),status:get('status'),due:get('due'),notes:get('notes'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.projectItems.push(item)}else if(type==='strategy'){for(const key of ['vision','focus','next','risk'])data.strategy[key]=get(key)}else if(type==='budget-settings'){const raw=get('planningCash'),n=Number(get('workdaysPerWeek'));if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>100000000))return notify('Enter a valid available budget.');if(!Number.isInteger(n)||n<1||n>7)return notify('Choose workdays from 1 to 7.');data.settings.planningCash=raw===''?null:Number(raw);data.settings.workdaysPerWeek=n}else if(type==='grab-goal'){const v=Number(get('dailyGrabGoal'));if(!Number.isFinite(v)||v<0||v>10000000)return notify('Enter a valid daily target.');data.settings.dailyGrabGoal=v}else if(type==='goal'){data.settings.monthlyGoal=Math.max(0,Number(get('monthlyGoal'))||0)}save();close();render();notify('Saved successfully ✓')}
+}else if(type==='task'){const prev=data.tasks.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),due:get('due'),priority:get('priority'),project:get('project'),repeat:get('repeat'),notes:get('notes'),status:prev?.status||'todo',createdAt:prev?.createdAt||now,editedAt:prev?now:undefined};if(!item.title)return notify('Please enter a task title.');if(prev)Object.assign(prev,item);else data.tasks.push(item);if(filter556&&filter556!==item.project)filter556=""}else if(type==='transaction'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter an amount above zero.');const prev=data.transactions.find(x=>x.id===editId);if(!prev){const date=get('date'),txType=get('type'),category=get('category'),note=get('note'),rounded=Math.round(amount*100)/100;const duplicate=data.transactions.find(x=>x.date===date&&x.type===txType&&Math.round((Number(x.amount)||0)*100)/100===rounded&&String(x.category||'')===category&&String(x.note||'').trim().toLowerCase()===note.trim().toLowerCase());if(duplicate&&!confirm('Possible duplicate money record found: '+txType+' '+money(rounded)+' on '+shortDate(date)+' ('+category+'). Save this record anyway? Choose Cancel to avoid a possible duplicate.'))return;}const item={...prev,id:prev?.id||id(),type:get('type'),amount,date:get('date'),category:get('category'),note:get('note'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.transactions.push(item)}else if(type==='bill'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter a valid bill amount.');const prev=data.bills.find(x=>x.id===editId);const due=get('nextDue'),intervalDays=Number(get('intervalDays'));if(!Number.isFinite(intervalDays)||intervalDays<1||intervalDays>365)return notify('Repeat interval must be 1–365 days.');const item={...prev,id:prev?.id||id(),name:get('name'),amount,nextDue:due,dueDay:prev?.dueDay||Number(due.slice(8)),cycle:get('cycle'),intervalDays,category:get('category'),active:true,createdAt:prev?.createdAt||now};if(prev){if(due!==prev.nextDue)item.dueDay=Number(due.slice(8));Object.assign(prev,item)}else data.bills.push(item)}else if(type==='idea'){const prev=data.ideas.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),details:get('details'),category:get('category'),status:get('status'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.ideas.push(item)}else if(type==='project'){const prev=data.projectItems.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),status:get('status'),due:get('due'),notes:get('notes'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.projectItems.push(item)}else if(type==='strategy'){for(const key of ['vision','focus','next','risk'])data.strategy[key]=get(key)}else if(type==='budget-settings'){const raw=get('planningCash'),n=Number(get('workdaysPerWeek'));if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>100000000))return notify('Enter a valid available budget.');if(!Number.isInteger(n)||n<1||n>7)return notify('Choose workdays from 1 to 7.');data.settings.planningCash=raw===''?null:Number(raw);data.settings.workdaysPerWeek=n}else if(type==='grab-goal'){const v=Number(get('dailyGrabGoal'));if(!Number.isFinite(v)||v<0||v>10000000)return notify('Enter a valid daily target.');data.settings.dailyGrabGoal=v}else if(type==='goal'){data.settings.monthlyGoal=Math.max(0,Number(get('monthlyGoal'))||0)}if(!save()){try{data=JSON.parse(before)}catch(e){console.error('Could not roll back in-memory form changes:',e)}return}close();render();notify('Saved successfully ✓')}
 function advanceTask(s,repeat,repeatDay){const today=localDate();if(!s)s=today;const targetDay=Number(repeatDay||s.slice(8));let next=s;for(let attempts=0;attempts<25000;attempts++){const dt=parseDate(next);if(repeat==='daily')next=shiftDays(next,1);else if(repeat==='weekly')next=shiftDays(next,7);else{const y=dt.getFullYear(),m=dt.getMonth()+1;next=localDate(new Date(y,m,Math.min(targetDay,new Date(y,m+1,0).getDate())))}if(next>today)return next}return shiftDays(today,1)}
 function toggleTask(task){
  if(task.status==='done'){
@@ -489,6 +1340,45 @@ function removeFrom(collection,key,label){if(!confirm(`Delete this ${label}? Thi
 function snapshotCounts(d){return {tasks:d.tasks.length,money:d.transactions.length,bills:d.bills.length,savingsGoals:d.savingsGoals.length,savingsEntries:d.savingsMoves.length,routines:d.routines.length,ideas:d.ideas.length,velora:d.projectItems.length,journal:(d.journals||[]).length,motivationPictures:(d.motivations||[]).length}}
 function downloadText(name,contents,mime){const blob=new Blob([contents],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 function getRecovery(){try{const text=localStorage.getItem(RECOVERY_KEY);if(!text)return null;const copy=JSON.parse(text);if(!copy||copy.format!==1)return null;return {...copy,data:normalize(copy.data)}}catch(e){console.warn("Invalid local recovery:",e);return null}}
+const CHECKPOINT576='enal_os_v1_checkpoint576';
+function readCheckpoint576(){
+ try{const x=JSON.parse(localStorage.getItem(CHECKPOINT576)||'null');if(!x||x.format!==1||!Number.isFinite(Date.parse(x.createdAt)))return null;return {...x,data:validateImport(x.data)}}catch{return null}
+}
+function writeCheckpoint576(raw,reason){
+ try{const parsed=validateImport(JSON.parse(raw));localStorage.setItem(CHECKPOINT576,JSON.stringify({format:1,createdAt:new Date().toISOString(),day:localDate(),reason,data:parsed}));return true}catch(e){console.warn('Checkpoint could not be saved:',e);return false}
+}
+function autoCheckpoint576(previous){
+ if(!previous)return;
+ try{const old=readCheckpoint576();if(old?.day===localDate())return;writeCheckpoint576(previous,'automatic: before first changed save')}catch(e){console.warn('Automatic checkpoint unavailable:',e)}
+}
+function checkpointPanel576(){
+ const cp=readCheckpoint576(),c=cp?snapshotCounts(cp.data):null,balances=cp&&Array.isArray(cp.data.settings.dailyAccountHistory)?cp.data.settings.dailyAccountHistory.length:0;
+ return `<section class="card settings-card checkpoint576" id="checkpoint576"><span class="eyebrow">DEVICE RECOVERY</span><h3>Local checkpoint</h3><p>${cp?'Latest checkpoint: '+esc(saveTimeLabel(cp.createdAt))+' ('+esc(cp.reason)+')':'No checkpoint yet.'}</p>
+ ${cp?`<div class="counts576"><span><b>${c.tasks}</b> Tasks</span><span><b>${balances}</b> Balance days</span><span><b>${c.journal}</b> Journal entries</span><span><b>${c.ideas}</b> Ideas</span></div>`:''}
+ <div class="section-actions"><button class="btn btn-primary" data-create576 ${storageIssue?'disabled':''}>Create checkpoint</button><button class="btn" data-restore576 ${cp?'':'disabled'}>Review &amp; restore</button><button class="btn" data-export576 ${cp?'':'disabled'}>Export checkpoint</button></div>
+ <p class="small muted">One automatic checkpoint is attempted before the first changed save each day, using the previously saved data. Creating a checkpoint replaces this copy. This is separate from the pre-reset/import recovery copy. All local copies are lost if browser storage is cleared. Export JSON to a secure location. Records are not encrypted.</p></section>`
+}
+function restoreCheckpoint576(){
+ const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');
+ const d=document.createElement('dialog');d.className='va-modal checkpoint-dialog576';d.setAttribute('aria-labelledby','checkpoint-title576');const counts=snapshotCounts(cp.data),balances=Array.isArray(cp.data.settings.dailyAccountHistory)?cp.data.settings.dailyAccountHistory.length:0;
+ d.innerHTML=`<h2 id="checkpoint-title576">Restore local checkpoint</h2><p>Saved ${esc(saveTimeLabel(cp.createdAt))}. Restoring replaces all current records, not just selected items.</p><div class="counts576">${Object.entries({...counts,balanceDays:balances}).map(([k,n])=>`<span><b>${n}</b> ${esc(k)}</span>`).join('')}</div><p>${storageIssue?'Current storage is damaged. Download the raw data before restoring.':'A separate recovery copy of your current records will be required before restoring.'}</p><label class="confirm576"><input type="checkbox" data-confirm576> I understand that current records will be replaced.</label><div class="bar549"><button type="button" class="btn" data-cancel576>Cancel</button><button type="button" class="btn btn-primary" data-apply576 disabled>Restore checkpoint</button></div><p class="small muted" role="status"></p>`;
+ const cb=d.querySelector('[data-confirm576]'),apply=d.querySelector('[data-apply576]'),status=d.querySelector('[role=status]');
+ cb.onchange=()=>apply.disabled=!cb.checked;d.querySelector('[data-cancel576]').onclick=()=>d.close();
+ apply.onclick=()=>{if(!cb.checked)return;const live=readCheckpoint576();if(!live||live.createdAt!==cp.createdAt){status.textContent='Checkpoint changed. Close and reopen this preview.';return}
+ try{if(storageIssue){if(!confirm('Replace unreadable current data? Download the damaged raw data first.'))return}
+ else if(!saveRecovery('before checkpoint restore')){status.textContent='Recovery copy could not be saved. Export a backup first.';return}
+ localStorage.setItem(KEY,JSON.stringify(live.data));data=live.data;storageIssue=false;writeFailed=false;recordSaveMeta('lastSavedAt');d.close();render();notify('Checkpoint restored.')}catch(e){status.textContent='Restore failed. Current stored records were not replaced.';console.error(e)}};
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-create576]')){
+ if(storageIssue)return;const existing=readCheckpoint576();if(existing&&!confirm('Replace the existing local checkpoint with current records?'))return;
+ const raw=localStorage.getItem(KEY);if(!raw)return notify('Save a record first.');
+ if(writeCheckpoint576(raw,'manual')){render();notify('Local checkpoint created.')}else notify('Checkpoint could not be saved. Export JSON instead.');return}
+ if(e.target.closest('[data-restore576]'))return restoreCheckpoint576();
+ if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'5.8.0'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
+});
+
 function saveRecovery(reason){try{if(storageIssue)throw Error("Current storage requires repair.");localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:1,createdAt:new Date().toISOString(),reason,data}));return true}catch(e){notify("Local recovery snapshot failed. Export a JSON backup first.");console.error(e);return false}}
 function validateImport(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw)||raw.version!==1)throw Error("Not an ENAL OS v1 backup.");
@@ -523,7 +1413,7 @@ function backupStatusPanel(){
 }
 function downloadBackup(){
  if(storageIssue)return downloadDamaged();
- const payload={...data,exportedAt:new Date().toISOString(),release:"2.21",recordCounts:snapshotCounts(data)};
+ const payload={...data,exportedAt:new Date().toISOString(),release:"5.8.0",recordCounts:snapshotCounts(data)};
  downloadText("ENAL-OS-backup-"+localDate()+".json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");recordSaveMeta('lastBackupRequestedAt');renderSaveStatus();
  notify("JSON backup download requested. Confirm the file was saved securely.");
 }
@@ -541,13 +1431,832 @@ async function restoreBackup(file){
  }catch(e){console.error("Import failed:",e);notify("Restore failed: "+e.message)}
 }
 // Event delegation keeps behavior working even after the page re-renders.
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act,k=el.dataset.id;if(act==='overlay'){if(e.target===el)close();return}if(act==='close')return close();if(act==='nav'){close();return setPage(el.dataset.page)}if(act==='go-calendar')return setPage('calendar');if(act==='quick-add')return quickMenu();if(act==='more')return moreMenu();if(act==='savings-new')return savingsGoalForm();if(act==='edit-savings-goal')return savingsGoalForm(data.savingsGoals.find(x=>x.id===k));if(act==='savings-add'||act==='savings-withdraw'){const g=data.savingsGoals.find(x=>x.id===k);if(!g||g.archived)return;return savingsEntryForm(g,act==='savings-add'?'deposit':'withdraw')}if(act==='savings-archive'){const g=data.savingsGoals.find(x=>x.id===k);if(!g)return;if(!confirm((g.archived?'Restore':'Archive')+' this goal? Its entries will be kept.'))return;g.archived=!g.archived;save();render();return}if(act==='insight-export')return exportInsightCSV();if(act==='weekly-money-export')return exportWeeklyMoneyCSV();if(act==='cash-history-export')return exportCashHistoryCSV();if(act==='insight-period'){insightPeriod=el.dataset.value;return render()}if(act==='focus-set'){const t=data.tasks.find(x=>x.id===k&&x.status!=='done');if(!t)return notify('Choose an open task.');data.settings.focusTaskId=t.id;if(!save())return;render();return notify('Main priority updated.')}if(act==='daily-review-edit')return dailyReviewForm();if(act==='journal-new')return journalForm();if(act==='journal-edit')return journalForm(data.journals.find(x=>x.id===k));if(act==='journal-delete')return removeFrom('journals',k,'journal entry');if(act==='motivation-upload')return $('#motivation-file')?.click();if(act==='motivation-delete')return removeFrom('motivations',k,'motivation picture');if(act==='daily-review-to-task'){const reviewDate=el.dataset.date,entry=dailyReviewRecords().find(x=>x.date===reviewDate),title=String(entry?.nextStep||'').trim();if(!title)return notify('No saved next step found.');const existing=data.tasks.find(t=>t.due===localDate()&&String(t.title||'').trim().toLowerCase()===title.toLowerCase());if(existing){setPage('tasks');return notify('A matching task is already on todayâ€™s checklist.');}data.tasks.push({id:id(),title:title.slice(0,140),notes:'Created from daily reflection dated '+reviewDate, due:localDate(),priority:'medium',project:'personal',repeat:'none',status:'todo',createdAt:new Date().toISOString()});if(!save())return;setPage('tasks');return notify('Next step added to todayâ€™s checklist âœ“');}if(act==='routine-new')return routineForm();if(act==='routine-edit')return routineForm(data.routines.find(x=>x.id===k));if(act==='routine-toggle')return routineToggle(k);if(act==='routine-delete'){const r=data.routines.find(x=>x.id===k);if(!r||!confirm('Delete this routine and its check-off history?'))return;data.routines=data.routines.filter(x=>x.id!==k);data.routineChecks=data.routineChecks.filter(x=>x.routineId!==k);if(!save())return;close();render();return}if(act==='new-task')return taskForm();if(act==='new-priority')return taskForm({title:'',notes:'',due:localDate(),priority:'high',project:'personal',repeat:'none'});if(act==='new-transaction')return transactionForm();if(act==='grab-income')return transactionForm({type:'income',amount:'',date:localDate(),category:'Grab',note:''});if(act==='grab-fuel')return transactionForm({type:'expense',amount:'',date:localDate(),category:'Grab Fuel',note:''});if(act==='grab-cost')return transactionForm({type:'expense',amount:'',date:localDate(),category:'Grab expense',note:''});if(act==='edit-grab-goal')return grabGoalForm();if(act==='edit-budget')return budgetSettingsForm();if(act==='open-budget')return setPage('finance');if(act==='new-bill')return billForm();if(act==='new-idea')return ideaForm();if(act==='new-project')return projectForm();if(act==='edit-strategy')return strategyForm();if(act==='edit-goal')return goalForm();if(act==='edit-task')return taskForm(data.tasks.find(x=>x.id===k));if(act==='edit-transaction')return transactionForm(data.transactions.find(x=>x.id===k));if(act==='edit-bill')return billForm(data.bills.find(x=>x.id===k));if(act==='edit-idea')return ideaForm(data.ideas.find(x=>x.id===k));if(act==='edit-project')return projectForm(data.projectItems.find(x=>x.id===k));if(act==='toggle-task')return toggleTask(data.tasks.find(x=>x.id===k));if(act==='pay-bill')return payBill(data.bills.find(x=>x.id===k));if(act==='undo-bill')return undoBill(data.billPayments.find(x=>x.id===k));if(act==='delete-task')return removeFrom('tasks',k,'task');if(act==='delete-transaction')return removeFrom('transactions',k,'money record');if(act==='delete-bill')return removeFrom('bills',k,'bill');if(act==='delete-idea')return removeFrom('ideas',k,'idea');if(act==='delete-project')return removeFrom('projectItems',k,'milestone');if(act==='task-filter'){taskFilter=el.dataset.value;return render()}if(act==='idea-filter'){ideaFilter=el.dataset.value;return render()}if(act==='project-filter'){projectFilter=el.dataset.value;return render()}if(act==='idea-task'){const idea=data.ideas.find(x=>x.id===k);data.tasks.push({id:id(),title:idea.title,notes:idea.details,due:localDate(),priority:'medium',project:idea.category==='Velora'?'velora':'personal',repeat:'none',status:'todo',createdAt:new Date().toISOString()});idea.status='actioned';save();setPage('tasks');return notify('Idea converted to a task ✓')}if(act==='cal-day'){selectedCalDate=el.dataset.date;return render()}if(act==='cal-today'){selectedCalDate=localDate();calMonth=selectedCalDate.slice(0,7);return render()}if(act==='cal-prev'||act==='cal-next'){const [y,m]=calMonth.split('-').map(Number);const d=new Date(y,m-1+(act==='cal-prev'?-1:1),1);calMonth=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;selectedCalDate=`${calMonth}-01`;return render()}if(act==='export')return downloadBackup();if(act==='export-raw')return downloadDamaged();if(act==='recover-previous')return recoverPrevious();if(act==='import')return $('#backup-import')?.click();if(act==='reset')return resetWorkspace();});
-document.addEventListener('submit',e=>{if(e.target.id==='entity-form'){e.preventDefault();formSave(e.target)}if(e.target.id==='cash-check-form'){e.preventDefault();const fd=new FormData(e.target),raw=String(fd.get('cashOnHand')??'').trim(),amount=Number(raw);if(!raw||!Number.isFinite(amount)||amount<0||amount>1000000000){notify('Enter a valid balance of ₱0 or more.');return}const rounded=Math.round(amount*100)/100,day=localDate(),stamp=new Date();data.settings.cashOnHandHistory=Array.isArray(data.settings.cashOnHandHistory)?data.settings.cashOnHandHistory:[];data.settings.cashOnHandHistory.push({amount:rounded,date:day,time:stamp.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'})});data.settings.cashOnHandHistory=data.settings.cashOnHandHistory.slice(-30);data.settings.cashOnHand=rounded;data.settings.cashOnHandUpdatedAt=day;if(!save())return;render();notify('Cash balance snapshot saved.')}if(e.target.id==='profile-form'){e.preventDefault();const fd=new FormData(e.target);data.settings.name=String(fd.get('name')||'Boss').trim().slice(0,50)||'Boss';data.settings.monthlyGoal=Math.max(0,Number(fd.get('monthlyGoal'))||0);data.settings.dailyGrabGoal=Math.max(0,Number(fd.get('dailyGrabGoal'))||0);save();render();notify('Profile saved ✓')}});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act,k=el.dataset.id;if(act==='overlay'){if(e.target===el)close();return}if(act==='close')return close();if(act==='nav'){close();return setPage(el.dataset.page)}if(act==='go-calendar')return setPage('calendar');if(act==='quick-add')return quickMenu();if(act==='more')return moreMenu();if(act==='savings-new')return savingsGoalForm();if(act==='edit-savings-goal')return savingsGoalForm(data.savingsGoals.find(x=>x.id===k));if(act==='savings-add'||act==='savings-withdraw'){const g=data.savingsGoals.find(x=>x.id===k);if(!g||g.archived)return;return savingsEntryForm(g,act==='savings-add'?'deposit':'withdraw')}if(act==='savings-archive'){const g=data.savingsGoals.find(x=>x.id===k);if(!g)return;if(!confirm((g.archived?'Restore':'Archive')+' this goal? Its entries will be kept.'))return;g.archived=!g.archived;save();render();return}if(act==='insight-export')return exportInsightCSV();if(act==='weekly-money-export')return exportWeeklyMoneyCSV();if(act==='cash-history-export')return exportCashHistoryCSV();if(act==='daily-accounts-export')return exportDailyAccountsCSV();if(act==='insight-period'){insightPeriod=el.dataset.value;return render()}if(act==='focus-set'){const t=data.tasks.find(x=>x.id===k&&x.status!=='done');if(!t)return notify('Choose an open task.');data.settings.focusTaskId=t.id;if(!save())return;render();return notify('Main priority updated.')}if(act==='daily-review-edit')return dailyReviewForm();if(act==='journal-new')return journalForm();if(act==='journal-edit')return journalForm(data.journals.find(x=>x.id===k));if(act==='journal-delete')return removeFrom('journals',k,'journal entry');if(act==='motivation-upload')return $('#motivation-file')?.click();if(act==='motivation-delete')return removeFrom('motivations',k,'motivation picture');if(act==='daily-review-to-task'){const reviewDate=el.dataset.date,entry=dailyReviewRecords().find(x=>x.date===reviewDate),title=String(entry?.nextStep||'').trim();if(!title)return notify('No saved next step found.');const existing=data.tasks.find(t=>t.due===localDate()&&String(t.title||'').trim().toLowerCase()===title.toLowerCase());if(existing){setPage('tasks');return notify('A matching task is already on todayâ€™s checklist.');}data.tasks.push({id:id(),title:title.slice(0,140),notes:'Created from daily reflection dated '+reviewDate, due:localDate(),priority:'medium',project:'personal',repeat:'none',status:'todo',createdAt:new Date().toISOString()});if(!save())return;setPage('tasks');return notify('Next step added to todayâ€™s checklist âœ“');}if(act==='routine-new')return routineForm();if(act==='routine-edit')return routineForm(data.routines.find(x=>x.id===k));if(act==='routine-toggle')return routineToggle(k);if(act==='routine-delete'){const r=data.routines.find(x=>x.id===k);if(!r||!confirm('Delete this routine and its check-off history?'))return;data.routines=data.routines.filter(x=>x.id!==k);data.routineChecks=data.routineChecks.filter(x=>x.routineId!==k);if(!save())return;close();render();return}if(act==='new-task')return taskForm();if(act==='new-priority')return taskForm({title:'',notes:'',due:localDate(),priority:'high',project:'personal',repeat:'none'});if(act==='new-transaction')return transactionForm();if(act==='grab-income')return transactionForm({type:'income',amount:'',date:localDate(),category:'Grab',note:''});if(act==='grab-fuel')return transactionForm({type:'expense',amount:'',date:localDate(),category:'Grab Fuel',note:''});if(act==='grab-cost')return transactionForm({type:'expense',amount:'',date:localDate(),category:'Grab expense',note:''});if(act==='grab-food')return transactionForm({type:'expense',amount:'',date:localDate(),category:'Food',note:'Daily food / personal'});if(act==='edit-grab-goal')return grabGoalForm();if(act==='edit-budget')return budgetSettingsForm();if(act==='open-budget')return setPage('finance');if(act==='new-bill')return billForm();if(act==='new-idea')return ideaForm();if(act==='new-project')return projectForm();if(act==='edit-strategy')return strategyForm();if(act==='edit-goal')return goalForm();if(act==='edit-task')return taskForm(data.tasks.find(x=>x.id===k));if(act==='edit-transaction')return transactionForm(data.transactions.find(x=>x.id===k));if(act==='edit-bill')return billForm(data.bills.find(x=>x.id===k));if(act==='edit-idea')return ideaForm(data.ideas.find(x=>x.id===k));if(act==='edit-project')return projectForm(data.projectItems.find(x=>x.id===k));if(act==='toggle-task')return toggleTask(data.tasks.find(x=>x.id===k));if(act==='pay-bill')return payBill(data.bills.find(x=>x.id===k));if(act==='undo-bill')return undoBill(data.billPayments.find(x=>x.id===k));if(act==='delete-task')return removeFrom('tasks',k,'task');if(act==='delete-transaction')return removeFrom('transactions',k,'money record');if(act==='delete-bill')return removeFrom('bills',k,'bill');if(act==='delete-idea')return removeFrom('ideas',k,'idea');if(act==='delete-project')return removeFrom('projectItems',k,'milestone');if(act==='task-filter'){taskFilter=el.dataset.value;return render()}if(act==='idea-filter'){ideaFilter=el.dataset.value;return render()}if(act==='project-filter'){projectFilter=el.dataset.value;return render()}if(act==='idea-task'){const idea=data.ideas.find(x=>x.id===k);data.tasks.push({id:id(),title:idea.title,notes:idea.details,due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none',status:'todo',createdAt:new Date().toISOString()});idea.status='actioned';save();setPage('tasks');return notify('Idea converted to a task ✓')}if(act==='cal-day'){selectedCalDate=el.dataset.date;return render()}if(act==='cal-today'){selectedCalDate=localDate();calMonth=selectedCalDate.slice(0,7);return render()}if(act==='cal-prev'||act==='cal-next'){const [y,m]=calMonth.split('-').map(Number);const d=new Date(y,m-1+(act==='cal-prev'?-1:1),1);calMonth=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;selectedCalDate=`${calMonth}-01`;return render()}if(act==='export')return downloadBackup();if(act==='export-raw')return downloadDamaged();if(act==='recover-previous')return recoverPrevious();if(act==='import')return $('#backup-import')?.click();if(act==='reset')return resetWorkspace();});
+document.addEventListener('submit',e=>{if(e.target.id==='entity-form'){e.preventDefault();formSave(e.target)}if(e.target.id==='daily-accounts-form'){e.preventDefault();const fd=new FormData(e.target),day=e.target.dataset.day,keys=['grab','gcash','cash'],vals={};for(const k of keys){const raw=String(fd.get(k)??'').trim(),v=Number(raw);if(!raw||!Number.isFinite(v)||v<0||v>1000000000){notify('Enter valid non-negative balances for all three accounts.');return}vals[k]=Math.round(v*100)/100}if(!day||day>localDate()||day<shiftDays(localDate(),-364)||localDate(parseDate(day))!==day){notify('Check the balance date.');return}if(day!==localDate()&&data.settings.dailyAccountHistory?.some(x=>x.date===day)&&!confirm('Replace the saved balances for '+day+'?'))return;const previous546={...data.settings};data.settings.dailyAccountHistory=[...(data.settings.dailyAccountHistory||[])];const total=Math.round((vals.grab+vals.gcash+vals.cash)*100)/100;data.settings.dailyAccountHistory=Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[];const record={...data.settings.dailyAccountHistory.find(x=>x.date===day),date:day,...vals,total,updatedAt:new Date().toISOString()};const idx=data.settings.dailyAccountHistory.findIndex(x=>x&&x.date===day);if(idx>=0)data.settings.dailyAccountHistory[idx]=record;else data.settings.dailyAccountHistory.push(record);data.settings.dailyAccountHistory.sort((a,b)=>a.date.localeCompare(b.date));const last552=data.settings.dailyAccountHistory.at(-1);data.settings.cashOnHand=last552.total;data.settings.cashOnHandUpdatedAt=last552.date;if(!save()){data.settings=previous546;return}render();$('#status550').textContent='Saved '+money(total)+' for '+day}if(e.target.id==='profile-form'){e.preventDefault();const fd=new FormData(e.target);data.settings.name=String(fd.get('name')||'Boss').trim().slice(0,50)||'Boss';data.settings.monthlyGoal=Math.max(0,Number(fd.get('monthlyGoal'))||0);data.settings.dailyGrabGoal=Math.max(0,Number(fd.get('dailyGrabGoal'))||0);save();render();notify('Profile saved ✓')}});
 document.addEventListener('change',e=>{if(e.target.id==='transaction-filter'){transactionFilter=e.target.value;render()}if(e.target.id==='backup-import'){restoreBackup(e.target.files?.[0]);e.target.value=''}if(e.target.id==='motivation-file'){prepareMotivationImage(e.target.files?.[0]);e.target.value=''}});
-document.addEventListener('input',e=>{if(e.target.id==='task-search'){const query=e.target.value.trim().toLowerCase();$('#task-results')?.querySelectorAll('.row-item').forEach(row=>{row.style.display=row.textContent.toLowerCase().includes(query)?'':'none'})}});
+document.addEventListener('input',e=>{});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 window.addEventListener('hashchange',()=>{const incoming=location.hash.slice(1);if(NAV.some(([k])=>k===incoming)&&incoming!==page){page=incoming;render()}});
 $('#mobile-capture').dataset.act='quick-add';$('#quick-add').dataset.act='quick-add';$('#more-button').dataset.act='more';
+let boot575=true;
+window.__enalOS={get data(){return data},dashboard570,habits558,panel557,pulse550,grabDaySummary,localDate,taskProgress,financeTotals,projectProgress,weekBillSummary,focusTasks,openTasks,byDate,stat,money,esc,taskRow,empty,save,newTask:()=>taskForm(),setDashboard(fn){dashboardPage=fn;if(!boot575&&page==='dashboard')render()}};
 render();
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline cache unavailable:',e));}
+queueMicrotask(()=>{boot575=false;if(page==='dashboard')render()});
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(e=>console.warn('Offline cache unavailable:',e));}
+})();
+
+
+/* ENAL OS v3.0 — Home command-center override */
+function dashboardPage(){
+ const {data,taskProgress,financeTotals,projectProgress,weekBillSummary,focusTasks,openTasks,byDate,stat,money,esc,taskRow,empty}=window.__enalOS;
+ const t=taskProgress(),ft=financeTotals(),p=projectProgress(),bs=weekBillSummary(),focus=focusTasks(),open=openTasks().filter(x=>x.status!=='done').sort((a,b)=>byDate(a.due,b.due)).slice(0,4);
+ const net=ft.income-ft.expense;
+ return '<div class="command-page">'
+ +'<section class="command-hero"><div><span class="eyebrow">ENAL OS · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-act="quick-add">⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
+ +'<section class="command-metrics">'+stat('☑',t.done+'/'+t.total,'Tasks today')+stat('◷',bs.upcoming.length,'Bills next 7 days',bs.upcoming.length?'amber':'green')+stat('&#10003;',openTasks().length,'Open tasks','green')+'</section>'
+ +'<div class="action-slot"></div><details class="home-brief"><summary>AI Briefing<span>Priorities, shortcuts and command history</span></summary><div class="briefing-stack"></div></details><section class="command-grid"><main class="command-main">'
+ +'<section class="mission-card"><div class="mission-head"><div><span class="eyebrow">PRIMARY MISSION</span><h3>'+(focus.length?esc(focus[0].title):'Choose your next mission')+'</h3><p>'+(focus.length?'Start here. Everything else can wait.':'Your command center is ready. Add one clear task to begin.')+'</p></div><span class="status-chip active">'+(focus.length?'READY':'STANDBY')+'</span></div><div class="mission-actions">'+(focus.length?'<button class="btn btn-primary" data-act="toggle-task" data-id="'+esc(focus[0].id)+'">✓ Complete mission</button><button class="btn" data-act="edit-task" data-id="'+esc(focus[0].id)+'">Edit</button>':'<button class="btn btn-primary" data-act="new-priority">＋ Set primary mission</button>')+'<button class="btn btn-ghost" data-act="nav" data-page="focus">Open Focus Mode →</button></div></section>'
+ +'<section class="command-panel"><div class="command-panel-head"><div><span class="eyebrow">ACTIVE TASKS</span><h3>Execution queue</h3></div><button class="btn btn-small" data-act="nav" data-page="tasks">View all →</button></div>'+(open.length?open.map(taskRow).join(''):empty('✓','Execution queue clear.'))+'</section>'
+ +'</main><aside class="command-side">'
+
+ +'<section class="command-panel"><div class="command-panel-head"><div><span class="eyebrow">SYSTEM MODULES</span><h3>Control deck</h3></div></div><div class="module-grid"><button data-act="nav" data-page="tasks"><b>☑</b><span>Tasks</span></button><button data-act="nav" data-page="finance"><b>₱</b><span>Finance</span></button><button data-act="nav" data-page="insights"><b>▤</b><span>Insights</span></button><button data-act="nav" data-page="calendar"><b>▦</b><span>Calendar</span></button><button data-act="nav" data-page="journal"><b>📓</b><span>Journal</span></button></div></section>'
+ +'</aside></section>'
+ +'<section class="command-footer"><div><span class="eyebrow">SYSTEM STATUS</span><p><span class="live-dot"></span> Local-first · Data stays on this device</p></div><button class="btn btn-small" data-act="nav" data-page="settings">Settings & backup →</button></section></div>';
+}
+
+
+/* ENAL OS v3.4 — command launcher */
+function openCommandLauncher(){
+ const existing=document.getElementById('command-launcher');
+ if(existing){existing.remove();return}
+ const items=[
+  ['new-task','＋','New mission','Create a task for today'],
+  ['focus','🎯','Focus Mode','Open your priority workspace'],
+  ['tasks','☑','Checklist','Review active tasks'],
+  ['finance','₱','Finances','Open money and bills'],
+  ['insights','▤','Insights','Review trends and numbers'],
+  ['weekly','◷','Weekly Review','Plan the next week'],
+  ['savings','◎','Savings','Track savings goals'],
+  ['ideas','✦','Idea Vault','Capture and review ideas'],
+
+  ['calendar','▦','Calendar','Open your schedule'],
+  ['journal','📓','Journal','Write or review entries'],
+  ['motivation','🌄','Motivation','Open motivation board'],
+  ['settings','⚙','Settings','Backup and system controls']
+ ];
+ const overlay=document.createElement('div');
+ overlay.id='command-launcher';
+ overlay.className='command-launcher-backdrop';
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'
+  +'<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · COMMAND LINK</span><h3>What do you want to execute?</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
+  +'<input id="command-search" class="command-search" autocomplete="off" placeholder="Search module or action..." aria-label="Search command">'
+  +'<div class="command-list">'+items.map(x=>'<button class="command-item" data-command="'+esc(x[0])+'"><b>'+x[1]+'</b><span><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></span><i>→</i></button>').join('')+'</div>'
+  +'<p class="command-hint">Tip: type a module name, then tap an action. <span>Local-first</span></p>'
+  +'</section>';
+ document.body.appendChild(overlay);
+ const search=overlay.querySelector('#command-search');
+ const list=overlay.querySelector('.command-list');
+ const filter=()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll('.command-item').forEach(b=>{b.style.display=b.textContent.toLowerCase().includes(q)?'':'none'})};
+ search.addEventListener('input',filter);
+ overlay.addEventListener('click',e=>{
+  if(e.target===overlay||e.target.closest('[data-command-close]'))return overlay.remove();
+  const btn=e.target.closest('[data-command]');
+  if(!btn)return;
+  const cmd=btn.dataset.command;
+  overlay.remove();
+  if(cmd==='new-task'){document.querySelector('[data-act="new-task"]')?.click();return}
+  location.hash=cmd;
+ });
+ search.focus();
+}
+function dashboardPage(){
+ const {data,taskProgress,financeTotals,projectProgress,weekBillSummary,focusTasks,openTasks,byDate,stat,money,esc,taskRow,empty}=window.__enalOS;
+ const t=taskProgress(),ft=financeTotals(),p=projectProgress(),bs=weekBillSummary(),focus=focusTasks(),open=openTasks().filter(x=>x.status!=='done').sort((a,b)=>byDate(a.due,b.due)).slice(0,4);
+ const net=ft.income-ft.expense;
+ return '<div class="command-page">'
+ +'<section class="command-hero"><div><span class="eyebrow">ENAL OS · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-command-launcher>⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
+ +'<section class="command-metrics">'+stat('☑',t.done+'/'+t.total,'Tasks today')+stat('◷',bs.upcoming.length,'Bills next 7 days',bs.upcoming.length?'amber':'green')+stat('&#10003;',openTasks().length,'Open tasks','green')+'</section>'
+ +'<div class="action-slot"></div><details class="home-brief"><summary>AI Briefing<span>Priorities, shortcuts and command history</span></summary><div class="briefing-stack"></div></details><section class="command-grid"><main class="command-main">'
+ +'<section class="mission-card"><div class="mission-head"><div><span class="eyebrow">PRIMARY MISSION</span><h3>'+(focus.length?esc(focus[0].title):'Choose your next mission')+'</h3><p>'+(focus.length?'Start here. Everything else can wait.':'Your command center is ready. Add one clear task to begin.')+'</p></div><span class="status-chip active">'+(focus.length?'READY':'STANDBY')+'</span></div><div class="mission-actions">'+(focus.length?'<button class="btn btn-primary" data-act="toggle-task" data-id="'+esc(focus[0].id)+'">✓ Complete mission</button><button class="btn" data-act="edit-task" data-id="'+esc(focus[0].id)+'">Edit</button>':'<button class="btn btn-primary" data-act="new-priority">＋ Set primary mission</button>')+'<button class="btn btn-ghost" data-act="nav" data-page="focus">Open Focus Mode →</button></div></section>'
+ +'<section class="command-panel"><div class="command-panel-head"><div><span class="eyebrow">ACTIVE TASKS</span><h3>Execution queue</h3></div><button class="btn btn-small" data-act="nav" data-page="tasks">View all →</button></div>'+(open.length?open.map(taskRow).join(''):empty('✓','Execution queue clear.'))+'</section>'
+ +'</main><aside class="command-side">'
+
+ +'<section class="command-panel"><div class="command-panel-head"><div><span class="eyebrow">SYSTEM MODULES</span><h3>Control deck</h3></div></div><div class="module-grid"><button data-act="nav" data-page="tasks"><b>☑</b><span>Tasks</span></button><button data-act="nav" data-page="finance"><b>₱</b><span>Finance</span></button><button data-act="nav" data-page="insights"><b>▤</b><span>Insights</span></button><button data-act="nav" data-page="calendar"><b>▦</b><span>Calendar</span></button><button data-act="nav" data-page="journal"><b>📓</b><span>Journal</span></button></div></section>'
+ +'</aside></section>'
+ +'<section class="command-footer"><div><span class="eyebrow">SYSTEM STATUS</span><p><span class="live-dot"></span> Local-first · Data stays on this device</p></div><button class="btn btn-small" data-act="nav" data-page="settings">Settings & backup →</button></section></div>';
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-command-launcher]'))openCommandLauncher()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
+
+
+/* ENAL OS v3.5 — executable command system */
+function runEnalCommand(raw){
+ const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+$/,'').replace(/\\s+/g,' ');
+ if(!q)return false;
+ const aliases={
+  home:'dashboard',dashboard:'dashboard',today:'dashboard','go home':'dashboard','show home':'dashboard',
+  focus:'focus','focus mode':'focus','start focus':'focus',
+  tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks','todo':'tasks','open tasks':'tasks','show tasks':'tasks',
+  finance:'finance',finances:'finance',money:'finance','open finance':'finance','open finances':'finance',bills:'finance',
+  insights:'insights',insight:'insights',weekly:'weekly','weekly review':'weekly',review:'weekly',
+  savings:'savings','savings goals':'savings',ideas:'ideas','idea vault':'ideas',
+  calendar:'calendar',journal:'journal',motivation:'motivation',settings:'settings','backup':'settings'
+ };
+ const direct=aliases[q];
+ const cleaned=q.replace(/^(open|show|go to|go|view|launch|start)\\s+/,'');
+ const target=direct||aliases[cleaned];
+ if(target){location.hash=target;return true}
+ if(/^(new|add|create)\\s+(task|mission|todo)$/.test(q)||q==='new task'||q==='new mission'||q==='add task'){
+  document.querySelector('[data-act="new-task"]')?.click();return true;
+ }
+ return false;
+}
+
+function openCommandLauncher(){
+ const existing=document.getElementById('command-launcher');
+ if(existing){existing.remove();return}
+ const {esc}=window.__enalOS;
+ const items=[
+  ['new-task','＋','New mission','Create a task for today'],['focus','🎯','Focus Mode','Open your priority workspace'],['tasks','☑','Checklist','Review active tasks'],
+  ['finance','₱','Finances','Open money and bills'],['insights','▤','Insights','Review trends and numbers'],['weekly','◷','Weekly Review','Plan the next week'],['savings','◎','Savings','Track savings goals'],
+  ['ideas','✦','Idea Vault','Capture and review ideas'],['calendar','▦','Calendar','Open your schedule'],['journal','📓','Journal','Write or review entries'],['motivation','🌄','Motivation','Open motivation board'],['settings','⚙','Settings','Backup and system controls']
+ ];
+ const overlay=document.createElement('div');overlay.id='command-launcher';overlay.className='command-launcher-backdrop';
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'
+  +'<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · COMMAND LINK</span><h3>Execute a command</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
+  +'<input id="command-search" class="command-search" autocomplete="off" placeholder="Try: today · focus · tasks · finance · new task" aria-label="Command input">'
+  +'<div class="command-quick"><button class="btn btn-small" data-quick-command="today">Today</button><button class="btn btn-small" data-quick-command="focus">Focus</button><button class="btn btn-small" data-quick-command="tasks">Tasks</button><button class="btn btn-small" data-quick-command="finance">Finance</button><button class="btn btn-small" data-quick-command="new task">New task</button></div>'
+  +'<div class="command-feedback" id="command-feedback" aria-live="polite">Type a command or choose an action.</div>'
+  +'<div class="command-list">'+items.map(x=>'<button class="command-item" data-command="'+esc(x[0])+'"><b>'+x[1]+'</b><span><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></span><i>→</i></button>').join('')+'</div>'
+  +'<p class="command-hint">Enter executes · Esc closes · Local-first</p></section>';
+ document.body.appendChild(overlay);
+ const search=overlay.querySelector('#command-search'),list=overlay.querySelector('.command-list'),feedback=overlay.querySelector('#command-feedback');
+ const filter=()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll('.command-item').forEach(b=>{b.style.display=b.textContent.toLowerCase().includes(q)?'':'none'})};
+ search.addEventListener('input',()=>{filter();feedback.textContent=search.value.trim()?('Ready: '+search.value.trim()+' · press Enter'): 'Type a command or choose an action.'});
+ search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const raw=search.value;overlay.remove();if(!runEnalCommand(raw)){openCommandLauncher();const f=document.getElementById('command-feedback');if(f)f.textContent='No command matched. Try: today, focus, tasks, finance, new task.';}}});
+ overlay.addEventListener('click',e=>{
+  if(e.target===overlay||e.target.closest('[data-command-close]'))return overlay.remove();
+  const quick=e.target.closest('[data-quick-command]');if(quick){overlay.remove();runEnalCommand(quick.dataset.quickCommand);return}
+  const btn=e.target.closest('[data-command]');if(!btn)return;const cmd=btn.dataset.command;overlay.remove();if(cmd==='new-task'){document.querySelector('[data-act="new-task"]')?.click();return}location.hash=cmd;
+ });
+ search.focus();
+}
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-command-launcher]'))openCommandLauncher()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
+
+
+/* ENAL OS v3.6 — intent layer */
+function enalIntent(raw){
+ const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+/g,'').replace(/\\s+/g,' ');
+ if(!q)return null;
+ const rules=[
+  {re:/\\b(new|add|create)\\b.*\\b(task|mission|todo)\\b/,action:'new-task',label:'New mission'},
+  {re:/\\b(today|daily|what do i need to do|what should i do)\\b/,action:'dashboard',label:'Today'},
+  {re:/\\b(focus|concentrate|deep work)\\b/,action:'focus',label:'Focus Mode'},
+  {re:/\\b(task|tasks|checklist|todo|to do)\\b/,action:'tasks',label:'Tasks'},
+  {re:/\\b(finance|finances|money|cash|bills|expenses|income)\\b/,action:'finance',label:'Finances'},
+  {re:/\\b(insight|insights|numbers|stats|analytics)\\b/,action:'insights',label:'Insights'},
+  {re:/\\b(week|weekly|review|plan next week)\\b/,action:'weekly',label:'Weekly Review'},
+  {re:/\\b(save|savings|saving goal)\\b/,action:'savings',label:'Savings'},
+  {re:/\\b(idea|ideas|brainstorm)\\b/,action:'ideas',label:'Idea Vault'},
+
+  {re:/\\b(calendar|schedule|appointment)\\b/,action:'calendar',label:'Calendar'},
+  {re:/\\b(journal|journal entry|write)\\b/,action:'journal',label:'Journal'},
+  {re:/\\b(motivation|motivational|inspiration)\\b/,action:'motivation',label:'Motivation'},
+  {re:/\\b(settings|backup|restore)\\b/,action:'settings',label:'Settings'}
+ ];
+ return rules.find(r=>r.re.test(q))||null;
+}
+function runEnalCommand(raw){
+ const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+$/,'').replace(/\\s+/g,' ');
+ if(!q)return false;
+ const aliases={home:'dashboard',dashboard:'dashboard',today:'dashboard','go home':'dashboard','show home':'dashboard',focus:'focus','focus mode':'focus',tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks',todo:'tasks',finance:'finance',finances:'finance',money:'finance',bills:'finance',insights:'insights',weekly:'weekly','weekly review':'weekly',review:'weekly',savings:'savings',ideas:'ideas','idea vault':'ideas',calendar:'calendar',journal:'journal',motivation:'motivation',settings:'settings',backup:'settings'};
+ const direct=aliases[q],cleaned=q.replace(/^(open|show|go to|go|view|launch|start)\\s+/,'');
+ const target=direct||aliases[cleaned]||enalIntent(q)?.action;
+ if(target==='new-task'){window.__enalOS?.newTask?.();return true}
+ if(target){location.hash=target;return true}
+ return false;
+}
+
+function openCommandLauncher(){
+ const existing=document.getElementById('command-launcher');
+ if(existing){existing.remove();return}
+ const {esc}=window.__enalOS;
+ const items=[['new-task','＋','New mission','Create a task for today'],['focus','🎯','Focus Mode','Open your priority workspace'],['tasks','☑','Checklist','Review active tasks'],['finance','₱','Finances','Open money and bills'],['insights','▤','Insights','Review trends and numbers'],['weekly','◷','Weekly Review','Plan the next week'],['savings','◎','Savings','Track savings goals'],['ideas','✦','Idea Vault','Capture and review ideas'],['calendar','▦','Calendar','Open your schedule'],['journal','📓','Journal','Write or review entries'],['motivation','🌄','Motivation','Open motivation board'],['settings','⚙','Settings','Backup and system controls']];
+ const overlay=document.createElement('div');overlay.id='command-launcher';overlay.className='command-launcher-backdrop';
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'+
+ '<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · AI COMMAND LINK</span><h3>Tell ENAL OS what you need</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'+
+ '<input id="command-search" class="command-search" autocomplete="off" placeholder="Try: what should I do today?" aria-label="Command input">'+
+ '<div class="command-quick"><button class="btn btn-small" data-quick-command="today">Today</button><button class="btn btn-small" data-quick-command="focus">Focus</button><button class="btn btn-small" data-quick-command="tasks">Tasks</button><button class="btn btn-small" data-quick-command="finance">Finance</button><button class="btn btn-small" data-quick-command="new task">New task</button></div>'+
+ '<div class="command-feedback" id="command-feedback" aria-live="polite">Ready for your command.</div>'+
+ '<div class="command-list">'+items.map(x=>'<button class="command-item" data-command="'+esc(x[0])+'"><b>'+x[1]+'</b><span><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></span><i>→</i></button>').join('')+'</div>'+
+ '<p class="command-hint">Natural language · Enter executes · Esc closes · Local-first</p></section>';
+ document.body.appendChild(overlay);
+ const search=overlay.querySelector('#command-search'),list=overlay.querySelector('.command-list'),feedback=overlay.querySelector('#command-feedback');
+ const filter=()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll('.command-item').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none')};
+ search.addEventListener('input',()=>{filter();const intent=enalIntent(search.value);feedback.textContent=search.value.trim()?(intent?'Ready: '+intent.label+' · press Enter':'Type a command or choose an action.'):'Ready for your command.'});
+ search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const raw=search.value;const intent=enalIntent(raw);overlay.remove();if(!runEnalCommand(raw)){openCommandLauncher();const f=document.getElementById('command-feedback');if(f)f.textContent='No command matched. Try: today, focus, tasks, finance, or new task.'}}});
+ overlay.addEventListener('click',e=>{if(e.target===overlay||e.target.closest('[data-command-close]'))return overlay.remove();const quick=e.target.closest('[data-quick-command]');if(quick){overlay.remove();runEnalCommand(quick.dataset.quickCommand);return}const btn=e.target.closest('[data-command]');if(!btn)return;const cmd=btn.dataset.command;overlay.remove();runEnalCommand(cmd)});
+ search.focus();
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-command-launcher]'))openCommandLauncher()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
+
+
+/* ENAL OS v3.7 — command center intelligence */
+function enalPrioritySnapshot(){
+ const api=window.__enalOS; if(!api||!api.data)return {headline:'System ready',items:[]};
+ const {data,openTasks,weekBillSummary,projectProgress}=api;
+ const tasks=typeof openTasks==='function'?openTasks():[];
+ const bills=typeof weekBillSummary==='function'?weekBillSummary():[];
+ const projects=[];
+ const overdue=tasks.filter(t=>t&&t.due&&new Date(t.due+'T23:59:59')<new Date()).length;
+ const dueToday=tasks.filter(t=>t&&t.due&&t.due===new Date().toISOString().slice(0,10)).length;
+ const billCount=Array.isArray(bills)?bills.length:0;
+ const activeProjects=projects.filter(p=>p&&p.status!=='done'&&p.status!=='completed').length;
+ let headline='System ready';
+ if(overdue)headline='Clear overdue work first'; else if(dueToday)headline='Finish today’s commitments'; else if(billCount)headline='Review upcoming bills'; else if(activeProjects)headline='Move one project forward'; else headline='Build momentum today';
+ const items=[];
+ if(overdue)items.push({icon:'!',title:overdue+' overdue task'+(overdue>1?'s':''),sub:'Clear these before adding more work.',cmd:'tasks',tone:'danger'});
+ if(dueToday)items.push({icon:'✓',title:dueToday+' task'+(dueToday>1?'s':'')+' due today',sub:'Keep today’s execution queue moving.',cmd:'tasks',tone:'cyan'});
+ if(billCount)items.push({icon:'₱',title:billCount+' upcoming bill item'+(billCount>1?'s':''),sub:'Check Finance before spending.',cmd:'finance',tone:'amber'});
+ if(activeProjects)items.push({icon:'◈',title:activeProjects+' active project'+(activeProjects>1?'s':''),sub:'Choose one milestone to advance.',cmd:'velora',tone:'cyan'});
+ if(!items.length)items.push({icon:'→',title:'No urgent blockers detected',sub:'Use Focus Mode for the next meaningful task.',cmd:'focus',tone:'green'});
+ return {headline,items:items.slice(0,4)};
+}
+function commandCenterIntelligence(){
+ const old=document.getElementById('command-intelligence'); if(old)old.remove();
+ const snap=enalPrioritySnapshot();
+ const el=document.createElement('section');el.id='command-intelligence';el.className='command-intelligence';
+ el.innerHTML='<div class="intel-head"><div><span class="eyebrow">AI PRIORITY SIGNAL</span><h3>'+snap.headline+'</h3></div><span class="intel-live">● LIVE</span></div><div class="intel-grid">'+snap.items.map(i=>'<button class="intel-item '+i.tone+'" data-intel-command="'+i.cmd+'"><b>'+i.icon+'</b><span><strong>'+i.title+'</strong><small>'+i.sub+'</small></span><i>→</i></button>').join('')+'</div>';
+ const host=document.querySelector('.briefing-stack');
+ if(host){const anchor=host.querySelector('.command-mission')||host.querySelector('.command-panels');if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el)}
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-intel-command]');if(b)runEnalCommand(b.dataset.intelCommand)});
+}
+const __enalDashboardBase=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardBase();setTimeout(commandCenterIntelligence,0);return html};
+
+
+/* ENAL OS v3.8 — daily mission engine */
+function enalDailyMission(){
+ const api=window.__enalOS;if(!api||!api.data)return null;
+ const {data,openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[];
+ const today=new Date().toISOString().slice(0,10);
+ const overdue=tasks.filter(t=>t&&t.due&&t.due<today).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+ const dueToday=tasks.filter(t=>t&&t.due===today);
+ const priority=overdue[0]||dueToday[0]||tasks.find(t=>t&&((t.priority||'').toLowerCase()==='high'))||tasks[0];
+ if(priority)return {title:priority.title||priority.name||'Complete your next task',sub:overdue.length?'Overdue — clear the oldest commitment first':dueToday.length?'Due today — protect this commitment':'Best next move from your current queue',cmd:'tasks'};
+ const projects=[];const active=projects.find(p=>p&&p.status!=='done'&&p.status!=='completed');
+ if(active)return {title:'Advance '+(active.name||active.title||'your active project'),sub:'No urgent task detected — move one project milestone forward',cmd:'velora'};
+ return {title:'Start a focused work block',sub:'No urgent blockers detected — choose one meaningful outcome',cmd:'focus'};
+}
+function dailyMissionCard(){
+ const old=document.getElementById('daily-mission');if(old)old.remove();const m=enalDailyMission();if(!m)return;
+ const el=document.createElement('section');el.id='daily-mission';el.className='daily-mission';el.innerHTML='<div class="mission-orb">◉</div><div class="daily-mission-copy"><span class="eyebrow">TODAY’S MISSION</span><h2>'+window.__enalOS.esc(m.title)+'</h2><p>'+window.__enalOS.esc(m.sub)+'</p></div><button class="btn btn-primary" data-mission-command="'+m.cmd+'">EXECUTE →</button>';
+ const host=document.querySelector('.briefing-stack');if(host){const anchor=document.getElementById('command-intelligence');if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el)}
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-mission-command]');if(b)runEnalCommand(b.dataset.missionCommand)});
+}
+const __enalDashboardV38Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV38Base();setTimeout(dailyMissionCard,0);return html};
+
+
+/* ENAL OS v3.9 — AI execution mode */
+function openExecutionMode(){
+ const api=window.__enalOS;if(!api||!api.data)return;
+ const {data,openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[];const today=new Date().toISOString().slice(0,10);
+ const task=tasks.find(t=>t&&t.due&&t.due<today)||tasks.find(t=>t&&t.due===today)||tasks.find(t=>((t.priority||'').toLowerCase()==='high'))||tasks[0];
+ const title=task?(task.title||task.name||'Current task'):'Focused work block';
+ const desc=task?(task.notes||task.description||'Execute this task without switching context.'):'Choose one meaningful outcome and work on it without distractions.';
+ const id='execution-mode';document.getElementById(id)?.remove();
+ const el=document.createElement('div');el.id=id;el.className='execution-backdrop';
+ el.innerHTML='<section class="execution-panel" role="dialog" aria-modal="true"><button class="execution-close" data-exec-close aria-label="Close">×</button><span class="eyebrow">ENAL OS · EXECUTION MODE</span><div class="execution-status"><span class="execution-dot"></span><span>FOCUS CHANNEL ACTIVE</span></div><h2>'+api.esc(title)+'</h2><p class="execution-desc">'+api.esc(desc)+'</p><div class="execution-clock" id="execution-clock">25:00</div><div class="execution-actions"><button class="btn btn-primary" id="execution-start">START FOCUS</button><button class="btn btn-ghost" data-exec-close>EXIT</button></div><div class="execution-tip">One task. One block. No context switching.</div></section>';
+ document.body.appendChild(el);
+ let timer=null,seconds=1500,running=false;
+ const clock=el.querySelector('#execution-clock'),start=el.querySelector('#execution-start');
+ const render=()=>{const m=String(Math.floor(seconds/60)).padStart(2,'0'),s=String(seconds%60).padStart(2,'0');clock.textContent=m+':'+s};
+ start.onclick=()=>{if(running){running=false;clearInterval(timer);start.textContent='RESUME FOCUS';return}running=true;start.textContent='PAUSE';timer=setInterval(()=>{seconds--;render();if(seconds<=0){clearInterval(timer);running=false;start.textContent='FOCUS COMPLETE';}},1000)};
+ el.querySelectorAll('[data-exec-close]').forEach(b=>b.onclick=()=>{clearInterval(timer);el.remove()});
+ document.addEventListener('keydown',function escExec(e){if(e.key==='Escape'){clearInterval(timer);el.remove();document.removeEventListener('keydown',escExec)}},{once:true});
+}
+function runEnalCommandV39(raw){
+ const q=String(raw||'').trim().toLowerCase();if(q==='execute'||q.includes('execution mode')||q.includes('start focus')){openExecutionMode();return true}return runEnalCommand(q);
+}
+
+
+/* ENAL OS v3.9 — wire mission execution */
+const __enalDailyMissionV39Base=dashboardPage;
+dashboardPage=function(){const html=__enalDailyMissionV39Base();setTimeout(()=>{document.querySelectorAll('[data-mission-command]').forEach(b=>{b.onclick=()=>{if(b.dataset.missionCommand==='focus')openExecutionMode();else runEnalCommand(b.dataset.missionCommand)}})},0);return html};
+
+
+/* ENAL OS v4.0 — mission completion loop */
+function missionCompletionLoop(){
+ const el=document.getElementById('execution-mode');if(!el)return;
+ const old=el.querySelector('.execution-panel');if(!old)return;
+ const api=window.__enalOS;if(!api)return;
+ const title=old.querySelector('h2')?.textContent||'Current mission';
+ const safeTitle=api.esc(title);
+ const wrap=document.createElement('div');wrap.className='mission-complete';wrap.innerHTML='<div class="complete-icon">✓</div><span class="eyebrow">FOCUS BLOCK COMPLETE</span><h2>Mission checkpoint</h2><p>What do you want to do with <strong>'+safeTitle+'</strong>?</p><div class="complete-actions"><button class="btn btn-primary" data-complete="done">MARK DONE</button><button class="btn btn-ghost" data-complete="continue">CONTINUE</button><button class="btn btn-ghost" data-complete="change">CHANGE MISSION</button></div>';
+ old.replaceChildren(wrap);
+ wrap.addEventListener('click',e=>{const b=e.target.closest('[data-complete]');if(!b)return;const action=b.dataset.complete;
+   if(action==='done'){
+     const t=api.data.tasks.find(x=>String(x.title||x.name)===String(title));
+     if(t){t.status='done';t.done=true;t.completed=true;t.completedAt=new Date().toISOString();api.save();}
+     el.remove();render();
+   }else if(action==='continue'){el.remove();openExecutionMode()}else{el.remove();runEnalCommand('tasks')}
+ });
+}
+const __enalOpenExecutionV40=openExecutionMode;
+openExecutionMode=function(){__enalOpenExecutionV40();const el=document.getElementById('execution-mode');if(!el)return;const start=el.querySelector('#execution-start');if(start){const panel=el.querySelector('.execution-panel');let done=false;const watch=()=>{const c=el.querySelector('#execution-clock');if(c&&c.textContent==='00:00'&&!done){done=true;missionCompletionLoop()}};const observer=new MutationObserver(watch);observer.observe(el,{subtree:true,childList:true,characterData:true});el.querySelectorAll('[data-exec-close]').forEach(b=>b.addEventListener('click',()=>observer.disconnect(),{once:true}))}};
+
+
+/* ENAL OS v4.1 — smart daily reset */
+function enalDayState(){
+ const api=window.__enalOS;if(!api||!api.data)return {today:[],overdue:[],stale:[]};
+ const {openTasks}=api,tasks=typeof openTasks==='function'?openTasks():[],today=new Date().toISOString().slice(0,10);
+ return {today:tasks.filter(t=>t&&t.due===today),overdue:tasks.filter(t=>t&&t.due&&t.due<today),stale:tasks.filter(t=>t&&t.due&&t.due<today&&(!t.priority||String(t.priority).toLowerCase()!=='high'))};
+}
+function smartDailyReset(){
+ const s=enalDayState();const host=document.querySelector('.briefing-stack');if(!host)return;
+ document.getElementById('daily-reset')?.remove();
+ if(!s.overdue.length)return;
+ const el=document.createElement('section');el.id='daily-reset';el.className='daily-reset';
+ el.innerHTML='<div><span class="eyebrow">DAILY RESET</span><h3>'+s.overdue.length+' unfinished item'+(s.overdue.length>1?'s':'')+' carried forward</h3><p>Review before adding new commitments. Keep only what still matters.</p></div><button class="btn btn-ghost" data-reset-action>REVIEW →</button>';
+ const anchor=document.getElementById('daily-mission');if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
+ el.querySelector('[data-reset-action]').onclick=()=>runEnalCommand('tasks');
+}
+const __enalDashboardV41Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV41Base();setTimeout(smartDailyReset,0);return html};
+
+
+/* ENAL OS v4.2 — decision assist */
+function openDecisionAssist(){
+ const api=window.__enalOS;if(!api||!api.data)return;const {openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[],today=new Date().toISOString().slice(0,10);const stale=tasks.filter(t=>t&&t.due&&t.due<today);if(!stale.length){runEnalCommand('tasks');return}
+ const item=stale[0],title=item.title||item.name||'Unfinished task';document.getElementById('decision-assist')?.remove();
+ const el=document.createElement('div');el.id='decision-assist';el.className='execution-backdrop';el.innerHTML='<section class="execution-panel decision-panel"><button class="execution-close" data-decision-close>×</button><span class="eyebrow">DAILY RESET · DECISION ASSIST</span><div class="decision-count">'+stale.length+' remaining</div><h2>'+esc(title)+'</h2><p class="execution-desc">This item is carried forward. Decide its next state instead of letting it stay unresolved.</p><div class="decision-actions"><button class="btn btn-primary" data-decision="keep">KEEP TODAY</button><button class="btn btn-ghost" data-decision="schedule">SCHEDULE</button><button class="btn btn-ghost" data-decision="drop">DROP</button></div><div class="execution-tip">Nothing is changed until you choose an action.</div></section>';
+ document.body.appendChild(el);
+ const close=()=>el.remove();el.querySelector('[data-decision-close]').onclick=close;
+ el.querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>{const a=b.dataset.decision;if(a==='keep'){item.due=today;if(typeof api.save==='function')api.save();close();runEnalCommand('tasks')}else if(a==='schedule'){close();runEnalCommand('tasks')}else{item.done=true;item.completed=true;if(typeof api.save==='function')api.save();close();setTimeout(openDecisionAssist,0)}});
+}
+const __enalDashboardV42Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV42Base();setTimeout(()=>{const b=document.querySelector('[data-reset-action]');if(b)b.onclick=openDecisionAssist},0);return html};
+
+/* ENAL OS v4.3 — local command memory */
+function enalMemoryData(){
+ const api=window.__enalOS;if(!api||!api.data)return null;
+ const mem=api.data.settings.enalMemory&&typeof api.data.settings.enalMemory==='object'?api.data.settings.enalMemory:{};
+ return {commands:Array.isArray(mem.commands)?mem.commands:[],lastCommand:String(mem.lastCommand||''),updatedAt:String(mem.updatedAt||'')};
+}
+function rememberEnalCommand(raw,intent){
+ const api=window.__enalOS;if(!api||!api.data||typeof api.save!=='function')return;
+ const q=String(raw||'').trim();if(!q)return;
+ const mem=api.data.settings.enalMemory&&typeof api.data.settings.enalMemory==='object'?api.data.settings.enalMemory:{};
+ const commands=Array.isArray(mem.commands)?mem.commands.slice():[];
+ commands.push({query:q.slice(0,120),intent:intent&&(intent.action||intent.key)?(intent.action||intent.key):'unknown',at:new Date().toISOString()});
+ api.data.settings.enalMemory={commands:commands.slice(-24),lastCommand:q.slice(0,120),updatedAt:new Date().toISOString()};
+ api.save();
+}
+const __enalRunCommandV43Base=runEnalCommand;
+runEnalCommand=function(raw){
+ const intent=typeof enalIntent==='function'?enalIntent(raw):null;
+ const result=__enalRunCommandV43Base(raw);
+ if(result)rememberEnalCommand(raw,intent);
+ return result;
+};
+function commandCenterMemory(){
+ const host=document.querySelector('.briefing-stack');if(!host)return;
+ document.getElementById('command-memory')?.remove();
+ const mem=enalMemoryData();if(!mem)return;const esc=window.__enalOS.esc;
+ const counts={};
+ mem.commands.forEach(x=>{const k=x.intent||'unknown';counts[k]=(counts[k]||0)+1});
+ const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,3);
+ const labels={dashboard:'Today',focus:'Focus',tasks:'Tasks',finance:'Finance',insights:'Insights',weekly:'Weekly',savings:'Savings',ideas:'Ideas',velora:'Velora',calendar:'Calendar',journal:'Journal',motivation:'Motivation',settings:'Settings','new-task':'New task',unknown:'Other'};
+ const pattern=top.length?top.map(([k,v])=>labels[k]+' ×'+v).join(' · '):'No command pattern yet';
+ const last=mem.lastCommand?esc(mem.lastCommand):'No command recorded yet';
+ const el=document.createElement('section');el.id='command-memory';el.className='command-memory';
+ el.innerHTML='<div class="memory-head"><div><span class="eyebrow">COMMAND CENTER MEMORY</span><h3>ENAL OS is learning your workflow</h3><p>Local-only memory from commands you choose to run. Nothing is sent anywhere.</p></div><span class="memory-chip">LOCAL</span></div><div class="memory-grid"><div><span class="eyebrow">MOST USED</span><strong>'+esc(pattern)+'</strong></div><div><span class="eyebrow">LAST COMMAND</span><strong>'+last+'</strong></div><div><span class="eyebrow">MEMORY WINDOW</span><strong>'+mem.commands.length+' command'+(mem.commands.length===1?'':'s')+'</strong></div></div>';
+ const anchor=document.getElementById('daily-reset')||document.getElementById('daily-mission')||document.getElementById('command-intelligence');
+ if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
+}
+const __enalDashboardV43Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV43Base();setTimeout(commandCenterMemory,0);return html};
+
+/* ENAL OS v4.4 — adaptive command deck */
+function adaptiveCommandDeck(){
+ const host=document.querySelector('.briefing-stack');if(!host)return;
+ document.getElementById('adaptive-command-deck')?.remove();
+ const mem=enalMemoryData();if(!mem)return;
+ const labels={dashboard:['⌂','Today'],focus:['◎','Focus'],tasks:['☑','Tasks'],finance:['₱','Finance'],insights:['▤','Insights'],weekly:['◷','Weekly'],savings:['◉','Savings'],ideas:['✦','Ideas'],calendar:['▦','Calendar'],journal:['▤','Journal'],motivation:['✧','Motivation'],settings:['⚙','Settings'],'new-task':['＋','New task']};
+ const counts={};mem.commands.forEach(x=>{const k=x.intent||'unknown';if(labels[k])counts[k]=(counts[k]||0)+1});
+ let ranked=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+ if(!ranked.length)ranked=['tasks','finance','focus','new-task'];
+ const el=document.createElement('section');el.id='adaptive-command-deck';el.className='adaptive-command-deck';
+ el.innerHTML='<div class="adaptive-head"><div><span class="eyebrow">ADAPTIVE CONTROL DECK</span><h3>Your frequent actions</h3><p>Shortcuts adjust as you use ENAL OS.</p></div><span class="adaptive-live">PERSONALIZED</span></div><div class="adaptive-actions">'+ranked.map(k=>'<button class="adaptive-action" data-adaptive-command="'+k+'"><b>'+labels[k][0]+'</b><span>'+labels[k][1]+'</span>'+(counts[k]?'<small>'+counts[k]+' uses</small>':'<small>Suggested</small>')+'</button>').join('')+'</div>';
+ const anchor=document.getElementById('command-memory')||document.getElementById('daily-reset')||document.getElementById('daily-mission');
+ if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-adaptive-command]');if(b)runEnalCommand(b.dataset.adaptiveCommand)});
+}
+const __enalDashboardV44Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV44Base();setTimeout(adaptiveCommandDeck,0);return html};
+
+
+/* ENAL OS v4.5 — accurate daily briefing + decision persistence */
+function enalLocalToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function enalBriefSnapshot(){
+ const api=window.__enalOS;if(!api||!api.data)return null;
+ const data=api.data,today=enalLocalToday(),tasks=Array.isArray(data.tasks)?data.tasks:[];
+ const open=tasks.filter(t=>t&&t.status!=='done');
+ const overdue=open.filter(t=>t.due&&t.due<today),dueToday=open.filter(t=>t.due===today);
+ const billSummary=typeof api.weekBillSummary==='function'?api.weekBillSummary():{upcoming:[],overdue:[]};
+ const upcoming=Array.isArray(billSummary.upcoming)?billSummary.upcoming:[];
+ const overdueBills=Array.isArray(billSummary.overdue)?billSummary.overdue:[];
+ const projects=[];
+ const activeProjects=projects.filter(p=>p&&p.status!=='done');
+ const totals=typeof api.financeTotals==='function'?api.financeTotals():{income:0,expense:0};
+ const net=(Number(totals.income)||0)-(Number(totals.expense)||0);
+ let headline='Protect one focused work block',detail='No urgent task or bill signal found in your saved records.';
+ if(overdue.length){headline='Resolve overdue tasks first';detail=overdue.length+' open task(s) are past their due date.'}
+ else if(dueToday.length){headline='Execute today’s commitments';detail=dueToday.length+' open task(s) are due today.'}
+ else if(overdueBills.length){headline='Review overdue bill schedules';detail=overdueBills.length+' bill schedule(s) appear overdue. Verify before marking anything paid.'}
+ else if(upcoming.length){headline='Prepare for upcoming bills';detail=upcoming.length+' scheduled bill occurrence(s) fall within the next 7 days.'}
+ else if(activeProjects.length){headline='Move one project milestone';detail=activeProjects.length+' active project item(s) remain in your project plan.'}
+ return {today,overdue:overdue.length,dueToday:dueToday.length,upcomingBills:upcoming.length,overdueBills:overdueBills.length,activeProjects:activeProjects.length,net,headline,detail};
+}
+function dailyBriefingCard(){
+ const host=document.querySelector('.briefing-stack');if(!host)return;
+ document.getElementById('daily-briefing')?.remove();const s=enalBriefSnapshot();if(!s)return;
+ const api=window.__enalOS,esc=api.esc;
+ const el=document.createElement('section');el.id='daily-briefing';el.className='daily-briefing';
+ el.innerHTML='<div class="briefing-head"><div><span class="eyebrow">ENAL OS · DAILY BRIEFING</span><h3>'+esc(s.headline)+'</h3><p>'+esc(s.detail)+'</p></div><span class="briefing-date">'+esc(new Date(s.today+'T12:00:00').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'}))+'</span></div><div class="briefing-stats"><button data-brief-go="tasks"><strong>'+s.overdue+'</strong><span>Overdue tasks</span></button><button data-brief-go="tasks"><strong>'+s.dueToday+'</strong><span>Due today</span></button><button data-brief-go="finance"><strong>'+s.upcomingBills+'</strong><span>Bills next 7 days</span></button></div><div class="briefing-foot"><span>Transaction logs only &middot; monthly net: <strong>'+esc(api.money(s.net))+'</strong></span><span>Based on saved local records · not bank balances</span></div>';
+ const anchor=document.getElementById('adaptive-command-deck')||document.getElementById('command-memory')||document.getElementById('daily-reset')||document.getElementById('daily-mission');
+ if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-brief-go]');if(b)runEnalCommand(b.dataset.briefGo)});
+}
+const __enalDashboardV45Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV45Base();setTimeout(dailyBriefingCard,0);return html};
+
+/* v4.5 persistence/schema corrections for existing decision actions */
+openDecisionAssist=function(){
+ const api=window.__enalOS;if(!api||!api.data)return;
+ const tasks=typeof api.openTasks==='function'?api.openTasks():[],today=enalLocalToday();
+ const stale=tasks.filter(t=>t&&t.due&&t.due<today);
+ if(!stale.length){runEnalCommand('tasks');return}
+ const item=stale[0],title=item.title||item.name||'Unfinished task';
+ document.getElementById('decision-assist')?.remove();
+ const el=document.createElement('div');el.id='decision-assist';el.className='execution-backdrop';
+ el.innerHTML='<section class="execution-panel decision-panel"><button class="execution-close" data-decision-close>×</button><span class="eyebrow">DAILY RESET · DECISION ASSIST</span><div class="decision-count">'+stale.length+' remaining</div><h2>'+api.esc(title)+'</h2><p class="execution-desc">Choose what happens next. Schedule moves it to tomorrow; Drop marks it complete.</p><div class="decision-actions"><button class="btn btn-primary" data-decision="keep">KEEP TODAY</button><button class="btn btn-ghost" data-decision="schedule">SCHEDULE TOMORROW</button><button class="btn btn-ghost" data-decision="drop">MARK COMPLETE</button></div><div class="execution-tip">Your choice is saved locally.</div></section>';
+ document.body.appendChild(el);
+ const close=()=>el.remove();el.querySelector('[data-decision-close]').onclick=close;
+ el.querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>{
+  const action=b.dataset.decision;
+  const previous={due:item.due,status:item.status,done:item.done,completed:item.completed,completedAt:item.completedAt};
+  if(action==='keep')item.due=today;
+  if(action==='schedule')item.due=shiftDays(today,1);
+  if(action==='drop'){item.status='done';item.done=true;item.completed=true;item.completedAt=new Date().toISOString()}
+  const saved=api.save();
+  if(saved===false){Object.assign(item,previous);notify('Decision was not saved. Your task was restored.');return}
+  notify(action==='keep'?'Task kept for today.':action==='schedule'?'Task scheduled for tomorrow.':'Task marked complete.');
+  close();if(action==='drop')setTimeout(openDecisionAssist,0);else runEnalCommand('tasks');
+ });
+};
+missionCompletionLoop=function(){
+ const el=document.getElementById('execution-mode');if(!el)return;const panel=el.querySelector('.execution-panel');if(!panel)return;
+ const title=panel.querySelector('h2')?.textContent||'Current mission';
+ const wrap=document.createElement('div');wrap.className='mission-complete';
+ wrap.innerHTML='<div class="complete-icon">✓</div><span class="eyebrow">FOCUS BLOCK COMPLETE</span><h2>Mission checkpoint</h2><p>What do you want to do with <strong>'+window.__enalOS.esc(title)+'</strong>?</p><div class="complete-actions"><button class="btn btn-primary" data-complete="done">MARK DONE</button><button class="btn btn-ghost" data-complete="continue">CONTINUE</button><button class="btn btn-ghost" data-complete="change">CHANGE MISSION</button></div>';
+ panel.replaceChildren(wrap);
+ wrap.addEventListener('click',e=>{const b=e.target.closest('[data-complete]');if(!b)return;const action=b.dataset.complete;if(action==='continue'){el.remove();openExecutionMode();return}if(action==='change'){el.remove();runEnalCommand('tasks');return}
+  const task=window.__enalOS.data.tasks.find(t=>(t.title||t.name)===title&&t.status!=='done');if(task){task.status='done';task.done=true;task.completed=true;task.completedAt=new Date().toISOString();const saved=window.__enalOS.save();if(saved===false)return}el.remove();runEnalCommand('tasks');
+ });
+};
+
+
+/* v4.5 integration: connect enhanced Home renderer to the app's private render loop */
+if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
+
+/* ENAL OS v4.9 — Command Center Intelligence 2.0 */
+function enalIntelligence2(){
+ const api=window.__enalOS;if(!api||!api.data)return null;
+ const data=api.data,today=enalLocalToday(),tasks=Array.isArray(data.tasks)?data.tasks:[],open=tasks.filter(t=>t&&t.status!=='done');
+ const bills=typeof api.weekBillSummary==='function'?api.weekBillSummary():{upcoming:[],overdue:[]};
+ const overdueTasks=open.filter(t=>t.due&&t.due<today),todayTasks=open.filter(t=>t.due===today);
+ const overdueBills=Array.isArray(bills.overdue)?bills.overdue:[],upcoming=Array.isArray(bills.upcoming)?bills.upcoming:[];
+ const projects=[],activeProjects=projects.filter(p=>p&&p.status!=='done');
+ const daysUntil=(value)=>{if(!value)return null;const m=String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);if(!m)return null;const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const base=new Date(y,mo-1,d),now=new Date(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10)));return Math.round((base-now)/86400000)};const score=(t)=>{let s=0;if(t.due&&t.due<today)s+=100;if(t.due===today)s+=70;const p=String(t.priority||'').toLowerCase();if(p==='high')s+=25;else if(p==='medium')s+=12;const delta=daysUntil(t.due);if(delta!==null&&delta>0)s+=Math.max(0,20-Math.min(20,delta));return s};
+ const nextTask=[...open].sort((a,b)=>score(b)-score(a))[0];
+ let headline='Build momentum today',reason='No urgent blocker is detected in your saved records.',action='focus',label='START FOCUS';
+ if(overdueTasks.length){headline='Resolve the oldest overdue commitment';reason=overdueTasks.length+' overdue task(s) need a decision before new work is added.';action='tasks';label='REVIEW TASKS'}
+ else if(todayTasks.length){headline='Protect today’s execution queue';reason=todayTasks.length+' task(s) are due today. Finish the highest-value one first.';action='tasks';label='OPEN QUEUE'}
+ else if(overdueBills.length){headline='Review overdue bill schedules';reason=overdueBills.length+' bill schedule(s) are past due. Verify them before assuming payment.';action='finance';label='OPEN FINANCE'}
+ else if(upcoming.length){headline='Prepare for the next bill deadline';reason=upcoming.length+' bill occurrence(s) are scheduled within the next 7 days.';action='finance';label='REVIEW BILLS'}
+ else if(activeProjects.length){headline='Advance one active project item';reason=activeProjects.length+' project item(s) remain open.';action='velora';label='OPEN PROJECTS'}
+ if(nextTask&&!overdueTasks.length&&!todayTasks.length){headline='Next best task: '+(nextTask.title||nextTask.name||'Open task');reason='Selected from your open queue using due date and priority signals.';action='tasks';label='EXECUTE TASK'}
+ return {headline,reason,action,label,overdueTasks:overdueTasks.length,todayTasks:todayTasks.length,overdueBills:overdueBills.length,upcomingBills:upcoming.length,activeProjects:activeProjects.length};
+}
+function intelligence2Card(){
+ const host=document.querySelector('.action-slot');if(!host)return;
+ document.getElementById('intelligence-2')?.remove();const s=enalIntelligence2();if(!s)return;
+ const api=window.__enalOS,esc=api.esc;
+ const el=document.createElement('section');el.id='intelligence-2';el.className='intelligence-2';
+ el.innerHTML='<div class="i2-copy"><span class="eyebrow">AI DECISION ENGINE</span><h3>'+esc(s.headline)+'</h3><p>'+esc(s.reason)+'</p><div class="i2-signals"><span>Overdue '+s.overdueTasks+'</span><span>Today '+s.todayTasks+'</span><span>Bills '+s.upcomingBills+'</span></div></div><button class="btn btn-primary" data-i2-action="'+s.action+'">'+esc(s.label)+' →</button>';
+ const anchor=document.getElementById('daily-briefing')||document.getElementById('adaptive-command-deck')||document.getElementById('command-memory');
+ if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-i2-action]');if(!b)return;const action=b.dataset.i2Action;if(action==='focus'&&typeof openExecutionMode==='function'){openExecutionMode();return}runEnalCommand(action)});
+}
+const __enalDashboardV49Base=dashboardPage;
+dashboardPage=function(){const html=__enalDashboardV49Base();setTimeout(intelligence2Card,0);return html};
+
+/* v4.9 integration: reconnect the latest dashboard wrapper to the private render loop */
+if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
+
+
+/* ENAL OS v5.0 — Action Engine */
+function enalActionPlan(){
+ const s=typeof enalIntelligence2==='function'?enalIntelligence2():null;
+ if(!s)return null;
+ const plans={
+  tasks:[
+   {label:'OPEN EXECUTION QUEUE',cmd:'tasks',desc:'Review the highest-priority open commitment.'},
+   {label:'START FOCUS BLOCK',cmd:'focus',desc:'Enter Execution Mode and work without context switching.'},
+   {label:'RE-EVALUATE',cmd:'dashboard',desc:'Return to Command Center and let the AI Decision Engine reassess.'}
+  ],
+  finance:[
+   {label:'OPEN FINANCE CORE',cmd:'finance',desc:'Review the bill schedule and recorded cash activity.'},
+   {label:'RE-EVALUATE',cmd:'dashboard',desc:'Return to Command Center after reviewing the financial signal.'}
+  ],
+  velora:[
+   {label:'OPEN PROJECT CONTROL',cmd:'velora',desc:'Advance one active project item.'},
+   {label:'RE-EVALUATE',cmd:'dashboard',desc:'Return to Command Center and reassess the next best action.'}
+  ],
+  focus:[
+   {label:'START FOCUS MODE',cmd:'focus',desc:'Launch a protected 25-minute execution block.'},
+   {label:'RE-EVALUATE',cmd:'dashboard',desc:'Return to Command Center after the focus block.'}
+  ]
+ };
+ return {headline:s.headline,reason:s.reason,action:s.action,steps:plans[s.action]||plans.focus};
+}
+function openActionEngine(){
+ const plan=enalActionPlan();if(!plan)return;
+ document.getElementById('action-engine')?.remove();
+ const el=document.createElement('div');el.id='action-engine';el.className='execution-backdrop';
+ el.innerHTML='<section class="execution-panel action-engine-panel" role="dialog" aria-modal="true">'+
+ '<button class="execution-close" data-action-close aria-label="Close">×</button>'+
+ '<span class="eyebrow">ENAL OS · ACTION ENGINE</span>'+
+ '<div class="execution-status"><span class="execution-dot"></span><span>PLAN READY · '+plan.steps.length+' STEPS</span></div>'+
+ '<h2>'+window.__enalOS.esc(plan.headline)+'</h2>'+
+ '<p class="execution-desc">'+window.__enalOS.esc(plan.reason)+'</p>'+
+ '<div class="action-plan">'+plan.steps.map((x,i)=>'<div class="action-step" data-step-index="'+i+'"><span>'+(i+1)+'</span><div><strong>'+window.__enalOS.esc(x.label)+'</strong><small>'+window.__enalOS.esc(x.desc)+'</small></div></div>').join('')+'</div>'+
+ '<button class="btn btn-primary action-engine-run" data-action-run>EXECUTE STEP 1 →</button>'+
+ '<div class="execution-tip">ENAL OS executes one safe step at a time. Your saved records are not changed automatically.</div>'+
+ '</section>';
+ document.body.appendChild(el);
+ let current=0;
+ const steps=plan.steps;
+ const renderStep=()=>{
+  el.querySelectorAll('.action-step').forEach((x,i)=>x.classList.toggle('active',i===current));
+  const b=el.querySelector('[data-action-run]');
+  if(!b)return;
+  b.textContent=current<steps.length?'EXECUTE STEP '+(current+1)+' →':'PLAN COMPLETE';
+  b.disabled=current>=steps.length;
+ };
+ const close=()=>el.remove();
+ el.querySelectorAll('[data-action-close]').forEach(b=>b.onclick=close);
+ el.querySelector('[data-action-run]').onclick=()=>{
+  if(current>=steps.length)return;
+  const step=steps[current];current++;
+  if(step.cmd==='focus'&&typeof openExecutionMode==='function')openExecutionMode();
+  else runEnalCommand(step.cmd);
+  if(current<steps.length)renderStep();
+  else{
+   const b=el.querySelector('[data-action-run]');
+   if(b){b.textContent='PLAN COMPLETE ✓';b.disabled=true}
+   el.querySelectorAll('.action-step').forEach(x=>x.classList.add('complete'));
+  }
+ };
+ renderStep();
+}
+const __enalDashboardV50Base=dashboardPage;
+dashboardPage=function(){
+ const html=__enalDashboardV50Base();
+ setTimeout(()=>{
+  const card=document.getElementById('intelligence-2');
+  const button=card?.querySelector('[data-i2-action]');
+  if(button){
+   button.dataset.i2Action='action-engine';
+   button.textContent='EXECUTE PLAN →';
+  }
+ },0);
+ return html;
+};
+const __enalRunCommandV50Base=runEnalCommand;
+runEnalCommand=function(raw){
+ const q=String(raw||'').trim().toLowerCase();
+ if(q==='action-engine'||q==='execute plan'||q==='execute action'||q==='run plan'){openActionEngine();return true}
+ return __enalRunCommandV50Base(raw);
+};
+
+/* v5.0 integration: reconnect Action Engine dashboard wrapper */
+if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
+
+
+/* ENAL OS v5.1 — Autonomous Workflow Loop */
+function enalWorkflowState(){
+ const api=window.__enalOS;if(!api||!api.data)return null;
+ const tasks=Array.isArray(api.data.tasks)?api.data.tasks:[];
+ const open=tasks.filter(t=>t&&t.status!=='done');
+ const today=enalLocalToday();
+ const overdue=open.filter(t=>t.due&&t.due<today).length;
+ const dueToday=open.filter(t=>t.due===today).length;
+ return {open:open.length,overdue,dueToday};
+}
+function updateActionEngineAfterStep(message){
+ const el=document.getElementById('action-engine');if(!el)return;
+ const status=el.querySelector('.execution-status span:last-child');
+ if(status)status.textContent=message||'STEP COMPLETE · REASSESSING';
+ const tip=el.querySelector('.execution-tip');
+ if(tip)tip.textContent='ENAL OS is ready for the next safe step. Saved records remain under your control.';
+}
+const __enalMissionV51Base=missionCompletionLoop;
+missionCompletionLoop=function(){
+ const panel=document.querySelector('#execution-mode .execution-panel');
+ const title=panel?.querySelector('h2')?.textContent||'Current mission';
+ __enalMissionV51Base();
+ setTimeout(()=>window.dispatchEvent(new CustomEvent('enal:workflow-checkpoint',{detail:{title}})),0);
+};
+window.addEventListener('enal:workflow-checkpoint',()=>{
+ const state=enalWorkflowState();
+ if(state)updateActionEngineAfterStep('FOCUS COMPLETE · REASSESS READY');
+});
+window.addEventListener('enal:execution-complete',()=>{
+ const state=enalWorkflowState();
+ if(state)updateActionEngineAfterStep('MISSION SAVED · REASSESS READY');
+});
+
+/* v5.1 dashboard integration */
+const __enalDashboardV51Base=dashboardPage;
+dashboardPage=function(){
+ const html=__enalDashboardV51Base();
+ setTimeout(()=>{
+  const card=document.getElementById('intelligence-2');
+  const button=card?.querySelector('[data-i2-action]');
+  if(button){button.dataset.i2Action='action-engine';button.textContent='EXECUTE PLAN →'}
+ },0);
+ return html;
+};
+if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
+
+function shiftPulse(){return window.__enalOS.pulse550()}
+const previousDashboard52=dashboardPage;
+dashboardPage=function(){
+ const html=previousDashboard52(),anchor='<section class="command-metrics">';
+ return html.includes(anchor)?html.replace(anchor,()=>shiftPulse()+anchor):html+shiftPulse();
+};
+window.__enalOS.setDashboard(dashboardPage);
+;
+(function vaDesk(){ return; // Paused. Keep existing pipeline records.
+const os=window.__enalOS, stages=['Prospect','Applied','Interview','Won','Closed'], assets=['CV','Portfolio website','Content calendar sample','Case study'],esc=os.esc;
+function state(){
+ const v=os.data.settings.vaDesk||{};
+ return {rows:Array.isArray(v.rows)?v.rows.filter(x=>x&&stages.includes(x.stage)):[],goal:Number(v.goal)||0,ready:Array.isArray(v.ready)?v.ready:[]}
+}
+function panel(){
+ const {rows,goal,ready}=state(),today=os.localDate(),m=new Date(today+'T12:00:00Z');
+ m.setUTCDate(m.getUTCDate()-(m.getUTCDay()+6)%7);
+ const monday=m.toISOString().slice(0,10),active=rows.filter(x=>!['Won','Closed'].includes(x.stage)),due=x=>x.next&&x.next<=today&&active.includes(x);
+ const sent=rows.filter(x=>x.sent>=monday&&x.sent<=today).length;
+ const upcoming=active.filter(x=>x.next).sort((a,b)=>a.next.localeCompare(b.next))[0];
+ return `<section id="va-desk" class="shift-pulse"><div><span class="eyebrow">VA / CLIENT PIPELINE</span><h3>${sent}${goal?' / '+goal:''} application${sent===1&&!goal?'':'s'} this week</h3><small>${rows.filter(x=>x.stage==='Prospect').length} prospects &middot; ${rows.filter(due).length} follow-ups due &middot; ${assets.filter((_,i)=>ready.includes(i)).length}/4 portfolio items ready</small></div>
+ <div class="shift-track">${upcoming?`<small>${due(upcoming)?'Due':'Next follow-up'} &middot; ${esc(upcoming.next)}</small><br><button class="btn" data-va="${rows.indexOf(upcoming)}">${esc(upcoming.name)}</button>`:'No follow-ups scheduled'}</div>
+ <div class="shift-actions"><button class="btn" data-va="list">Manage (${rows.length})</button><button class="btn btn-primary" data-va="new">+ Lead</button></div></section>`
+}
+function open(key){
+ const v=state(),list=key==='list',i=Number(key),x=v.rows[i]||{},d=document.createElement('dialog');
+ d.className='va-modal';
+ const field=(title,name,value,type='text',attrs='')=>`<label>${title}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
+ d.innerHTML=`<form><button type="button" class="btn" style="float:right" data-close>Close</button><h2>${list?'VA pipeline':x.name?'Edit lead':'New lead'}</h2>
+ ${list?field('Weekly applications goal (Mon-Sun)','goal',v.goal||'','number','min="0" max="999"')+`<fieldset><legend>Portfolio readiness</legend>${assets.map((a,j)=>`<label><input type="checkbox" name="ready" value="${j}" ${v.ready.includes(j)?'checked':''}> ${a}</label>`).join('')}</fieldset><button class="btn btn-primary">Save goals</button><h3>Leads & applications</h3>`+(v.rows.map((r,j)=>`<button type="button" class="btn va-row" data-edit="${j}">${esc(r.name)} &middot; ${r.stage}${r.next?' / Follow up '+esc(r.next):''}</button>`).join('')||'Use + Lead to add your first prospect.'):
+ field('Company or client','client',x.name,'text','required maxlength="100" pattern=".*\\S.*"')+field('Role or service','role',x.role,'text','maxlength="100"')+`<label>Stage<select name="stage">${stages.map(s=>`<option ${x.stage===s?'selected':''}>${s}</option>`).join('')}</select></label>`+field('Applied on (auto-filled for Applied)','sent',x.sent,'date',`max="${os.localDate()}"`)+field('Next follow-up','next',x.next,'date')+`<label>Contact details or next action<textarea name="notes" maxlength="1500">${esc(x.notes)}</textarea></label><button class="btn btn-primary">Save lead</button>${x.name?' <button type="button" class="btn" data-remove>Delete</button>':''}`}
+ <div role="alert"></div></form>`;
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal();
+ function commit(){
+ const old=os.data.settings.vaDesk;os.data.settings.vaDesk=v;
+ if(!os.save()){os.data.settings.vaDesk=old;d.querySelector('[role=alert]').textContent='Save failed. Check Settings.';return}
+ d.close();const area=document.querySelector('#va-desk');if(area)area.outerHTML=panel();window.dispatchEvent(new Event('va-updated'))
+ }
+ d.onclick=e=>{
+ const b=e.target.dataset;
+ if('close'in b)d.close();
+ if('edit'in b){d.close();open(b.edit)}
+ if('remove'in b&&confirm('Delete this lead and its application history?')){v.rows.splice(i,1);commit()}
+ };
+ d.querySelector('form').onsubmit=e=>{
+ e.preventDefault();const f=new FormData(e.target);
+ if(list){v.goal=Number(f.get('goal'));v.ready=f.getAll('ready').map(Number)}
+ else{
+ const r=Object.fromEntries(f);r.name=r.client.trim();delete r.client;
+ if(r.stage==='Applied'&&!r.sent)r.sent=os.localDate();
+ if(['Won','Closed'].includes(r.stage))r.next='';
+ if(key==='new')v.rows.push(r);else v.rows[i]=r
+ }
+ commit()
+ }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#va-desk [data-va]');if(b)open(b.dataset.va)});
+const base=dashboardPage;
+dashboardPage=function(){const h=base(),a='<section class="command-metrics">';return h.includes(a)?h.replace(a,()=>panel()+a):h+panel()};
+os.setDashboard(dashboardPage)
+})();
+
+;(function dailyPlanner54(){
+const os=window.__enalOS,{localDate,esc}=os;
+const templates={
+ Grab:[['07:00','Grab morning shift until noon'],['12:00','Lunch and reset'],['12:30','VA sample work until 3 PM'],['15:00','30-minute nap'],['16:00','Grab evening shift until 9 PM'],['21:00','Record income and fuel']],
+ VA:[['09:00','Review VA priorities'],['10:00','Prepare client deliverables'],['12:00','Lunch'],['13:00','Build a portfolio sample'],['15:00','Review work and plan next steps']],
+ Rest:[['10:00','Rest and recharge']]
+};
+function read(day){return os.data.settings.missionDays?.[day]||[]}
+function summary(){
+ const day=localDate(),rows=read(day),next=rows.find(x=>!x.done);
+
+ return `<section id="daily54" class="shift-pulse" data-day="${day}"><div style="flex:1 1 220px;overflow-wrap:anywhere"><span class="eyebrow">DAILY MISSIONS / ${day}</span><h3>${next?esc(next.time)+' &middot; '+esc(next.title):rows.length?'Day complete':'Plan your day'}</h3><small>${rows.filter(x=>x.done).length} of ${rows.length} done</small></div><div class="shift-actions">${next?'<button class="btn btn-primary" data-finish>Done</button>':''}<button class="btn" data-plan>Daily plan</button></div></section>`
+}
+function refresh(){const card=document.getElementById('daily54');if(card)card.outerHTML=summary()}
+function save(day,items){
+ const s=os.data.settings,before=s.missionDays;
+ s.missionDays={...before,[day]:items.sort((a,b)=>a.time.localeCompare(b.time))};
+ if(!os.save()){s.missionDays=before;alert('Could not save. Check Settings.');return false}
+ refresh();return true
+}
+function edit(day){
+ const d=document.createElement('dialog');d.className='va-modal planner54';
+ d.innerHTML=`<form><button type="button" class="btn" style="float:right" data-cancel>Cancel</button><h2>Daily plan</h2><label>Plan date<input type="date" required value="${day}"></label><p>Load a schedule or add your own priorities.</p>${Object.keys(templates).map(t=>`<button type="button" class="btn" data-template="${t}">${t}</button>`).join(' ')}<div data-items></div><button type="button" class="btn" data-add>+ Mission</button> <button class="btn btn-primary">Save plan</button></form>`;
+ const box=d.querySelector('[data-items]'),date=d.querySelector('input');let dirty=false;
+ function add({time='09:00',title='',done=false}){
+ box.insertAdjacentHTML('beforeend',`<div class="mission54"><input type="checkbox" aria-label="Completed" ${done?'checked':''}><input type="time" required aria-label="Start time" value="${esc(time)}"><button class="btn" type="button" data-remove>Remove</button><input type="text" required pattern=".*\\S.*" aria-label="Mission" placeholder="Your priority" maxlength="120" value="${esc(title)}"></div>`)
+ }
+ function load(){box.replaceChildren();read(day).forEach(add);dirty=false}
+ load();document.body.append(d);d.onclose=()=>d.remove();d.showModal();
+ box.oninput=()=>dirty=true;
+ date.onchange=()=>{if(!date.value||dirty&&!confirm('Discard unsaved changes and switch days?')){date.value=day;return}day=date.value;load()};
+ d.onclick=e=>{
+ const a=e.target.dataset;
+ if('cancel'in a)d.close();
+ if('add'in a){add();dirty=true;box.lastChild.lastChild.focus()}
+ if('remove'in a){e.target.parentElement.remove();dirty=true}
+ if(a.template&&(!box.children.length||confirm('Replace the displayed missions? Save plan to apply.'))){box.replaceChildren();templates[a.template].forEach(([time,title])=>add({time,title}));dirty=true}
+ };
+ d.querySelector('form').onsubmit=e=>{
+ e.preventDefault();const items=[...box.children].map(el=>{const [check,time,title]=el.querySelectorAll('input');return {done:check.checked,time:time.value,title:title.value.trim()}});
+ if(save(day,items)){d.close();window.dispatchEvent(new Event('plan555'))}
+ }
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('#daily54 [data-plan],.section-tabs [data-plan],.sched555 [data-plan],#morning564 [data-plan]'))edit(localDate());
+ const card=e.target.closest('#daily54 [data-finish]')?.closest('#daily54');
+ if(card){const day=localDate();if(day!==card.dataset.day)return refresh();const rows=read(day),i=rows.findIndex(x=>!x.done);if(i>=0)save(day,rows.map((x,j)=>j===i?{...x,done:true}:x))}
+});
+const base=dashboardPage;
+dashboardPage=function(){const html=base(),anchor='<section class="shift-pulse">';return html.includes(anchor)?html.replace(anchor,()=>summary()+anchor):html+summary()};
+os.setDashboard(dashboardPage);
+setInterval(()=>{const card=document.getElementById('daily54');if(card&&card.dataset.day!==localDate())refresh()},30000);
+window.addEventListener('va-updated',refresh)
+})();
+
+;(function layout549(){
+ const os=window.__enalOS,base=dashboardPage;
+ const widgets={overview:['Productivity overview','#overview570'],top:['Top 3 priorities','.top557'],daily:['Daily missions','#daily54'],grab:['Daily balances','.shift-pulse:not(#daily54)'],habits:['Daily routines','.habits558'],metrics:['Tasks and bills','.command-metrics'],action:['Recommended action','.action-slot'],brief:['AI briefing','.home-brief'],queue:['Task queue and shortcuts','.command-grid']};
+ function defaults(){return Object.keys(widgets).map(key=>({key,show:true}))}
+ function current(){
+ const saved=os.data.settings.home549;
+ if(!Array.isArray(saved))return defaults();
+ const seen=new Set(),out=[];
+ for(const x of [...saved,...defaults()])if(x&&Object.hasOwn(widgets,x.key)&&!seen.has(x.key)){seen.add(x.key);out.push({key:x.key,show:x.show!==false})}
+ if(!saved.some(x=>x?.key==="top"))out.unshift(...out.splice(out.findIndex(x=>x.key==="top"),1));if(!saved.some(x=>x?.key==="overview"))out.unshift(...out.splice(out.findIndex(x=>x.key==="overview"),1));return out
+ }
+ dashboardPage=function(){
+ const temp=document.createElement('template');temp.innerHTML=base();const home=temp.content.querySelector('.command-page');
+ if(!home)return temp.innerHTML;
+ const footer=home.querySelector('.command-footer');
+ const expanded=os.data.settings.homeExpanded571===true;home.classList.toggle('simple571',!expanded);
+ home.insertAdjacentHTML("beforeend",os.dashboard570()+os.panel557()+os.habits558());const items=current();
+ for(const {key,show} of items){
+ const el=home.querySelector(':scope > '+widgets[key][1]);if(!el)continue;
+ home.insertBefore(el,footer);if(!show)home.classList.add('hide549-'+key)
+ }
+ const visible=items.filter(x=>x.show).map(x=>x.key);
+ if(Math.abs(visible.indexOf('daily')-visible.indexOf('grab'))!==1||!visible.includes('daily')||!visible.includes('grab'))home.classList.add('wide549');
+ home.querySelector('.command-actions')?.insertAdjacentHTML('beforeend','<button class="btn" data-custom549>Customize</button>');
+ const extra=items.filter(x=>x.show&&!['overview','top','grab'].includes(x.key)&&home.querySelector(':scope > '+widgets[x.key][1])).length;
+ const more=document.createElement('section');more.className='card more571';
+ more.innerHTML=`<div><strong>${expanded?'All sections':'More sections'}</strong><small>${extra?extra+' optional sections available':'Choose optional sections in Customize.'}</small></div><button class="btn" data-more571 aria-expanded="${expanded}">${expanded?'Show essentials only':'Show more'}</button>`;
+ home.insertBefore(more,footer);
+ return temp.innerHTML
+ };
+ function edit(){
+ let list=current();const d=document.createElement('dialog');d.className='va-modal edit549';
+ d.innerHTML='<h2>Customize Home</h2><p>Choose and reorder sections. Essentials view shows overview, priorities and daily balances; Show more reveals enabled optional sections.</p><div class="rows549"></div><p role="status"></p><div class="bar549"><button class="btn" data-x="reset">Reset</button><button class="btn" data-x="cancel">Cancel</button><button class="btn btn-primary" data-x="save">Save</button></div>';
+ const box=d.querySelector('.rows549');
+ function draw(){box.innerHTML=list.map(({key,show},i)=>`<div class="row549"><label><input type="checkbox" data-i="${i}" ${show?'checked':''}>${widgets[key][0]}</label><button class="btn" data-move="-1" data-i="${i}" aria-label="Move ${widgets[key][0]} up" ${i?'':'disabled'}>&uarr;</button><button class="btn" data-move="1" data-i="${i}" aria-label="Move ${widgets[key][0]} down" ${i===list.length-1?'disabled':''}>&darr;</button></div>`).join('')}
+ d.onchange=e=>{list[e.target.dataset.i].show=e.target.checked};
+ d.onclick=e=>{
+ const {i,move,x}=e.target.dataset;
+ if(move){const j=+i+Number(move);[list[i],list[j]]=[list[j],list[i]];draw();box.children[j].querySelector('input').focus()}
+ if(x==='reset'){list=defaults();draw()}
+ if(x==='cancel')d.close();
+ if(x==='save'){
+ const s=os.data.settings,prev=s.home549;s.home549=list;
+ if(!os.save()){s.home549=prev;d.querySelector('[role=status]').textContent='Save failed. Check Settings.';return}
+ d.close();os.setDashboard(dashboardPage)
+ }
+ };
+ d.onclose=()=>d.remove();draw();document.body.append(d);d.showModal()
+ }
+ document.addEventListener('click',e=>{
+ if(e.target.closest('[data-custom549]'))return edit();
+ if(!e.target.closest('[data-more571]'))return;
+ const settings=os.data.settings,old=settings.homeExpanded571;settings.homeExpanded571=old!==true;
+ if(!os.save()){if(old===undefined)delete settings.homeExpanded571;else settings.homeExpanded571=old;return}
+ os.setDashboard(dashboardPage);document.querySelector('[data-more571]')?.focus({preventScroll:true})
+});
+ os.setDashboard(dashboardPage)
 })();
