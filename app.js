@@ -1,4 +1,4 @@
-/* ENAL_RELEASE:6.0.7 */
+/* ENAL_RELEASE:6.2.1 */
 (()=>{
 'use strict';
 const KEY='enal_os_v1_data';
@@ -23,7 +23,7 @@ function normalize(raw){if(!raw||typeof raw!=='object'||raw.version!==1)throw Er
 let data;try{const stored=localStorage.getItem(KEY);data=stored?normalize(JSON.parse(stored)):blank();}catch(e){data=blank();storageIssue=true;console.error('ENAL OS stored data appears invalid. Existing raw records were NOT overwritten:',e)}
 let page=['dashboard','focus','tasks','finance','insights','weekly','savings','ideas','calendar','journal','life','bible','motivation','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
 if(storageIssue)page='settings';
-let insightPeriod='month',taskFilter='open',transactionFilter='month',ideaFilter='all',projectFilter='all',calMonth=localDate().slice(0,7),selectedCalDate=localDate(),toastTimer;
+let insightPeriod='month',taskFilter='today',transactionFilter='month',ideaFilter='all',projectFilter='all',calMonth=localDate().slice(0,7),selectedCalDate=localDate(),toastTimer;
 function save(){if(storageIssue){writeFailed=true;renderSaveStatus();notify('Your stored data needs recovery. Open Settings.');return false}try{const next=JSON.stringify(data),previous=localStorage.getItem(KEY);localStorage.setItem(KEY,next);if(previous!==next)autoCheckpoint576(previous);writeFailed=false;recordSaveMeta('lastSavedAt');renderSaveStatus();return true}catch(e){writeFailed=true;renderSaveStatus();notify('Saving failed. Check storage and export a backup.');console.error(e);return false}}
 /* ENAL OS V1.8 — clear locally persisted status; external backup reminder. */
 function readSaveMeta(){try{const raw=JSON.parse(localStorage.getItem(SAVE_META_KEY)||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{}}catch{return {}}}
@@ -669,7 +669,7 @@ document.addEventListener('click',inspect607);
 function wire560(){
  document.addEventListener('click',e=>{
  const b=e.target.closest('[data-open560]');if(!b)return;
- filter556=b.dataset.open560;taskFilter=filter556?'open':'all';
+ query610='';active612='';filter556=b.dataset.open560;taskFilter=filter556?'open':'all';
  if(!draft555.title)draft555.project=filter556||'personal';
  setPage('tasks');document.getElementById('cat556')?.scrollIntoView({block:'center',behavior:'instant'})
  })
@@ -853,11 +853,32 @@ function editAnnual604(){
 function annualSummary604(){const current=Number(localDate().slice(0,4)),r=annualRecords604().find(x=>x.year===current-1);return `<section class="card card-pad annual-summary604"><span class="eyebrow">LONG-TERM DIRECTION</span><h3>Annual life dashboard</h3><p>${r?.priority?'This year: '+esc(r.priority):'See your progress month by month and reflect on the year.'}</p><button class="btn" data-annual-open604>Open annual dashboard</button></section>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-annual-shift604],[data-annual-now604],[data-annual-edit604],[data-annual-open604]');if(!b||b.disabled)return;if(b.hasAttribute('data-annual-edit604'))return editAnnual604();const current=Number(localDate().slice(0,4));if(b.hasAttribute('data-annual-open604')){annualYear604=0;setPage('weekly');document.querySelector('#annual604')?.scrollIntoView({block:'start',behavior:'instant'});return}if(b.hasAttribute('data-annual-now604'))annualYear604=0;else{const n=Number(b.dataset.annualShift604);if(![-1,1].includes(n))return;const next=(annualYear604||current)+n;if(next>current||next<current-9)return;annualYear604=next===current?0:next}const el=document.querySelector('#annual604');if(el)el.outerHTML=annualPanel604()});
 
+let open621=false;
+document.addEventListener('toggle',e=>{if(e.target.isConnected&&e.target.matches('.review621'))open621=e.target.open},true);
+function review621(){
+ const today=localDate(),start=shiftDays(today,-6),prior=shiftDays(start,-7);
+ const rows=cats556.map(([key,label])=>{
+ let n=0,prev=0,late=0;
+ const days=new Set();
+ for(const t of data.tasks){
+ if((t.project||'personal')!==key)continue;
+ if(t.status!=='done'){if(t.due&&t.due<today)late++;continue}
+ if(!t.completedAt)continue;
+ const dt=new Date(t.completedAt);if(isNaN(dt))continue;
+ const day=localDate(dt);
+ if(day>today||day<prior)continue;
+ if(day<start){prev++;continue}
+ days.add(day);n++;
+ }
+ return '<div class="row621"><strong>'+esc(label)+'</strong><b>'+n+' done</b><small>'+days.size+' active '+(days.size===1?'day':'days')+' &middot; '+prev+' done prior week</small>'+(late?'<span>'+late+' overdue now</span>':'')+'</div>'
+ }).join('');
+ return '<details class="review621" '+(open621?'open':'')+'><summary>Weekly Review &middot; Last 7 days</summary><p>'+esc(shortDate(start))+' &ndash; '+esc(shortDate(today))+' &middot; All lists</p>'+rows+'<p>Active days count days with a completed task. Compare with '+esc(shortDate(prior))+' &ndash; '+esc(shortDate(shiftDays(start,-1)))+'. Overdue includes all open tasks due before today.</p></details>'
+}
 function weeklyPage(){
  const w=weeklySummary(),max=Math.max(1,...w.days.map(d=>d.checkins));
  const bars=w.days.map(d=>'<div class="weekly-day"><div class="weekly-bar-track"><div class="weekly-bar" style="height:'+(d.checkins?Math.max(8,d.checkins/max*100):0)+'%"></div></div><span>'+esc(parseDate(d.date).toLocaleDateString("en-PH",{weekday:"short"}))+'</span><strong>'+d.checkins+'</strong></div>').join("");
  const rows=w.days.slice().reverse().map(d=>'<tr><td>'+esc(shortDate(d.date))+'</td><td>'+d.checkins+'</td><td>'+d.done+'</td><td class="'+(d.net<0?"money-negative":"money-positive")+'">'+money(d.net)+'</td></tr>').join("");
- return resetPanel602()+monthPanel603()+annualPanel604()+transformReport588()+timeline589()+achievementPanel596()+auditPanel582()+productivity560()+goalsPanel569()+nextActions561()+balanceReport551(true)+financeGroup('score','Optional Grab scorecard (logged transactions)',weekScore548())+'<div class="welcome"><div><h2>Last 7 days</h2><p>Routine and task activity. Grab figures use separate transaction logs.</p></div><button class="btn" data-act="nav" data-page="dashboard">Back to dashboard</button></div><p class="small muted">'+esc(shortDate(w.start))+" – "+esc(shortDate(w.end))+'</p>'
+ return resetPanel602()+monthPanel603()+annualPanel604()+transformReport588()+timeline589()+achievementPanel596()+auditPanel582()+productivity560()+review621()+goalsPanel569()+nextActions561()+balanceReport551(true)+financeGroup('score','Optional Grab scorecard (logged transactions)',weekScore548())+'<div class="welcome"><div><h2>Last 7 days</h2><p>Routine and task activity. Grab figures use separate transaction logs.</p></div><button class="btn" data-act="nav" data-page="dashboard">Back to dashboard</button></div><p class="small muted">'+esc(shortDate(w.start))+" – "+esc(shortDate(w.end))+'</p>'
  +'<div class="stats-grid weekly-metrics" id="weekly-metrics">'+stat("◎",w.routines,"Routine check-offs")+stat("☑",w.tasks,"Tasks completed")+stat("₱",money(w.net),"Recorded Grab net",w.net<0?"red":"green")+stat("◷",w.days.filter(d=>d.checkins>0).length+"/7","Days with check-offs")+'</div>'
  +'<div class="weekly-columns"><section class="card card-pad" id="weekly-chart"><div class="card-head"><h3>Routine activity</h3></div><div class="weekly-bars" aria-label="Routine check-offs by day">'+bars+'</div><p class="small muted">Saved check-offs per day, not a completion percentage.</p></section><section class="card card-pad"><div class="card-head"><h3>Grab transaction logs</h3></div><div class="weekly-money"><div><span>Gross logged</span><strong>'+money(w.gross)+'</strong></div><div><span>Logged operating costs</span><strong>'+money(w.costs)+'</strong></div><div><span>Net recorded</span><strong>'+money(w.net)+'</strong></div></div><button class="btn btn-small" data-act="nav" data-page="finance">Finances →</button></section></div>'
  +'<section class="card card-pad weekly-detail"><h3>Daily breakdown</h3><div class="weekly-table-wrap"><table><thead><tr><th>Date</th><th>Routine checks</th><th>Tasks done</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'
@@ -871,7 +892,7 @@ function mainSections(){
  return [['dashboard','Home'],['tasks','Planner','focus','calendar'],['finance','Finance','savings','insights'],['weekly','Weekly Review'],['journal','Personal','life','bible','ideas','motivation'],['settings','Settings']]
 }
 function sectionOf(key){return mainSections().find(([id,label,...others])=>id===key||others.includes(key))||[key,key]}
-function sectionLinks(){
+function sectionLinks(inPlanner=false){if(page==="tasks"&&!inPlanner)return "";
  const [id,label,...others]=sectionOf(page);
  if(!others.length)return '';
  return `<nav class="section-tabs" aria-label="${label}">${[id,...others].map(key=>`<button data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':''}>${NAV.find(x=>x[0]===key)[2]}</button>`).join('')}${id==='tasks'?'<button data-plan>Daily plan</button>':''}</nav>`
@@ -1137,7 +1158,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-reschedule562],[data-add562],[data-tomorrow562]');if(!b)return;
  if('reschedule562'in b.dataset)return reschedule562(data.tasks.find(t=>t.id===b.dataset.reschedule562));
  if('add562'in b.dataset){draft555.when='1';render();const input=document.querySelector('#quick555 input[name=title]');input?.scrollIntoView({block:'center',behavior:'instant'});input?.focus();return}
- filter556='';taskFilter='tomorrow';if(!draft555.title)draft555.project='personal';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'})
+ active612='';filter556='';taskFilter='tomorrow';if(!draft555.title)draft555.project='personal';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'})
 });
 function endDayStats563(){
  const day=localDate(),due=data.tasks.filter(t=>t.due===day),done=due.filter(t=>t.status==='done');
@@ -1199,7 +1220,7 @@ function morning564(){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-review564],[data-habits564],[data-ready564]');if(!b)return;
- if('review564'in b.dataset){filter556='';taskFilter='attention';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'});return}
+ if('review564'in b.dataset){active612='';filter556='';taskFilter='attention';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'});return}
  if('habits564'in b.dataset){document.querySelector('#todo555 .habits558')?.scrollIntoView({block:'start',behavior:'instant'});return}
  const day=localDate(),old=data.settings.morning564;
  if(old===day)delete data.settings.morning564;else data.settings.morning564=day;
@@ -1207,39 +1228,261 @@ document.addEventListener('click',e=>{
  render();notify(old===day?'Planning review reset.':'Morning plan reviewed.')
 });
 
+let query610='',showDone610=false,tools610=false;const expanded610=new Set();
+let active612='';
+function lists612(){return Array.isArray(data.settings.lists612)?data.settings.lists612.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'):[]}
+function selected612(){return lists612().find(x=>x.id===active612)}
+function menu612(){
+ const lists=lists612(),current=selected612();
+ if(!current)active612='';
+ return `<div class="lists612">${lists.length?`<select aria-label="Custom list" id="list612"><option value="">All lists</option>${lists.map(x=>option(x.id,x.name+' ('+data.tasks.filter(t=>t.list612===x.id&&t.status!=='done').length+')',active612)).join('')}</select>`:'<small>My lists</small>'}${current?'<button data-list612="edit">Manage</button>':''}<button data-list612="new">+ List</button></div>`
+}
+function field612(t){
+ const lists=lists612(),chosen=t.id?t.list612:page==='tasks'?active612:'';
+ return lists.length?`<label>List<select name="list612" class="field"><option value="">No list</option>${lists.map(x=>option(x.id,x.name,chosen)).join('')}</select></label>`:''
+}
+function manage612(current){
+ const d=document.createElement('dialog');d.className='va-modal manage612';d.setAttribute('aria-labelledby','heading612');
+ d.innerHTML=`<form><h2 id="heading612">${current?'Manage list':'New list'}</h2><label>List name<input name="title" type="text" maxlength="48" placeholder="e.g. Client Projects" required value="${esc(current?.name||'')}"></label><p role="alert"></p><div class="actions611"><button class="btn" type="button" data-cancel612>Cancel</button><button class="btn btn-primary">${current?'Save':'Create'}</button></div>${current?'<hr><p>Removing the list keeps all tasks, steps and deadlines in All tasks.</p><button type="button" class="btn btn-danger" data-remove612>Remove list</button>':''}</form>`;
+ const form=d.querySelector('form'),msg=d.querySelector('[role=alert]');
+ function commit(list,remove){
+ const settings=data.settings,before=settings.lists612,tasks=data.tasks;
+ settings.lists612=remove?lists612().filter(x=>x.id!==list.id):current?lists612().map(x=>x.id===list.id?list:x):[...lists612(),list];
+ if(remove)data.tasks=tasks.map(t=>t.list612===list.id?{...t,list612:''}:t);
+ if(!save()){settings.lists612=before;data.tasks=tasks;msg.textContent='Save failed. Check device storage.';return}
+ d.close();active612=remove?'':list.id;
+ if(!current||remove){taskFilter='open';query610='';filter556=''}
+ render()
+ }
+ form.onsubmit=e=>{
+ e.preventDefault();const name=form.elements.title.value.trim().replace(/\s+/g,' ');
+ if(!name||lists612().some(x=>x.id!==current?.id&&x.name.toLowerCase()===name.toLowerCase())){msg.textContent=name?'That list already exists.':'Enter a name.';return}
+ commit({id:current?.id||id(),name},false)
+ };
+ d.querySelector('[data-cancel612]').onclick=()=>d.close();
+ if(current)d.querySelector('[data-remove612]').onclick=()=>{if(confirm('Remove this list? All tasks will be kept.'))commit(current,true)};
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal();form.elements.title.focus()
+}
+function wire612(){
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-list612]');if(b)manage612(b.dataset.list612==='edit'?selected612():null)});
+ document.addEventListener('change',e=>{if(e.target.id!=='list612')return;active612=e.target.value;taskFilter='open';query610='';filter556='';render()})
+}
+wire612();
+let sort619='smart';
+try{if(localStorage.getItem('enal.sort619')==='date')sort619='date'}catch{}
+function urgency619(t,day,now){
+ if(!t.due)return '';
+ if(t.due<day)return 'Overdue';
+ if(t.due!==day||!t.time613)return '';
+ const [h,m]=t.time613.split(':').map(Number),delta=h*60+m-now.getHours()*60-now.getMinutes();
+ return delta<0?'Overdue':delta===0?'Due now':delta<=30?'Due soon':''
+}
+function order619(day,picks,now){
+ const rank=t=>urgency619(t,day,now)?0:picks.has(t.id)?1:t.priority==='high'?2:t.due===day&&t.time613?3:t.due===day?4:t.due?5:6;
+ const date=t=>(t.due||'9999-99-99')+' '+(t.time613||'99:99');
+ return (a,b)=>(sort619==='smart'?rank(a)-rank(b):0)||date(a).localeCompare(date(b))||Number(picks.has(b.id))-Number(picks.has(a.id))||Number(b.priority==='high')-Number(a.priority==='high')
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='sort619')return;
+ sort619=e.target.value;
+ try{localStorage.setItem('enal.sort619',sort619)}catch{}
+ document.getElementById('task-results').innerHTML=list610()
+});
+let minute619='';
+function refresh619(){
+ const box=document.getElementById('task-results');
+ if(!box||document.hidden||document.querySelector('dialog[open],.actions617,[data-drag617]')||box.contains(document.activeElement)||box.matches(':active')||minute619===new Date().toString().slice(0,21))return;
+ const next=list610(),tmp=document.createElement('div');tmp.innerHTML=next;
+ const signature=el=>Array.from(el.querySelectorAll('section .title610'),b=>[b.dataset.id,b.textContent]);
+ if(JSON.stringify(signature(tmp))!==JSON.stringify(signature(box)))box.innerHTML=next
+}
+setInterval(refresh619,15000);
+document.addEventListener('visibilitychange',refresh619);
+function row610(t){
+ const id=esc(t.id),done=t.status==='done',star=t.priority==='high',steps=Array.isArray(t.steps610)?t.steps610:[],today=localDate(),link=dreamLink595(t);
+ const sub=[done?'':urgency619(t,today,new Date()),catLabel556(t.project),lists612().find(x=>x.id===t.list612)?.name,t.due?(t.due===today?(taskFilter==='today'&&!query610?'':'Today'):shortDate(t.due)):'',t.due?clock613(t.time613):'',t.repeat&&t.repeat!=='none'?repeats615[t.repeat]||'Repeats':'',link?'Dream: '+link.g.title:'',t.notes?'Notes':''].filter(Boolean).map(esc).join(' &middot; ');
+ return `<article class="row-item line610">
+ <button class="tick610" data-act="toggle-task" data-id="${id}" aria-pressed="${done}" aria-label="${done?'Reopen':'Complete'} ${esc(t.title)}"><span>${done?'&#10003;':''}</span></button>
+ <button class="title610" aria-label="Edit ${esc(t.title)}" data-act="edit-task" data-id="${id}"><b class="${done?'completed':''}">${esc(t.title)}</b><small>${sub}</small></button>
+ <button class="star610" aria-label="Important ${esc(t.title)}" aria-pressed="${star}" data-star610="${id}">${star?'&#9733;':'&#9734;'}</button>
+ ${steps.length?`<details class="steps610" ${expanded610.has(t.id)?'open':''} data-stepgroup="${id}"><summary>${steps.filter(x=>x.done).length}/${steps.length} steps</summary>${steps.map((s,i)=>`<label><input type="checkbox" data-step610="${i}" data-key610="${id}" ${s.done?'checked':''}>${esc(s.title)}</label>`).join('')}</details>`:''}</article>`
+}
+let focus616=false;
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-act="task-filter"]'))focus616=false;
+ if(!e.target.closest('[data-focus616]'))return;
+ focus616=!focus616;
+ const box=document.getElementById('task-results');
+ box.innerHTML=list610();
+ box.querySelector('[data-focus616]')?.focus({preventScroll:true})
+},true);
+function daily620(tasks){
+ if(!tasks.length&&!filter556)return '';
+ return '<div class="daily620" role="group" aria-label="My Day by category">'+cats556.map(([key,label])=>{
+ const part=tasks.filter(t=>(t.project||'personal')===key),done=part.filter(t=>t.status==='done').length;
+ return '<button type="button" data-cat620="'+key+'" aria-pressed="'+(filter556===key)+'" aria-label="'+esc(label)+' '+done+' of '+part.length+' done"><span>'+esc(label)+'</span><b>'+done+' / '+part.length+'</b></button>'
+ }).join('')+'</div>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-cat620]');if(!b)return;
+ const select=document.getElementById('cat556');
+ select.value=filter556===b.dataset.cat620?'':b.dataset.cat620;
+ const panel=select.closest('details'),wasOpen=panel.open;
+ select.dispatchEvent(new Event('change',{bubbles:true}));
+ document.querySelector('.filters618').open=wasOpen;
+ document.querySelector('[data-cat620="'+b.dataset.cat620+'"]')?.focus({preventScroll:true})
+});
+function list610(){minute619=new Date().toString().slice(0,21);
+ const today=localDate(),tomorrow=shiftDays(today,1),picks=new Set(chosen557().map(x=>x.id));
+ const my=t=>t.due===today||t.my610===today||picks.has(t.id),late=t=>t.due&&t.due<today;
+ const scoped620=data.tasks.filter(t=>!active612||t.list612===active612),categories=scoped620.filter(t=>!filter556||(t.project||'personal')===filter556);
+ const views={today:['My Day',my],important:['Important',t=>t.priority==='high'],planned:['Planned',t=>!!t.due],open:['All tasks',()=>true],overdue:['Overdue',late],attention:['Needs attention',t=>late(t)||my(t)],tomorrow:['Tomorrow',t=>t.due===tomorrow],done:['Completed',()=>true],all:['All tasks',()=>true]};
+ const [label,match]=views[taskFilter]||views.open;
+ const q=query610.trim().toLowerCase();
+ const rows=categories.filter(t=>(q?[t.title,t.notes,...(t.steps610||[]).map(s=>s.title)].join(' ').toLowerCase().includes(q):match(t)));
+ const pending=rows.filter(t=>t.status!=='done'&&taskFilter!=='done').sort(order619(today,picks,new Date()));
+ const done=rows.filter(t=>t.status==='done').sort((a,b)=>String(b.completedAt).localeCompare(String(a.completedAt)));
+ const lateCount=categories.filter(t=>late(t)&&t.status!=='done').length;
+ const day616=taskFilter==='today'&&!q,total616=pending.length+done.length;
+ const single616=day616&&focus616&&pending.length>0;
+ const visible616=single616?pending.slice(0,1):pending;
+ const groups=taskFilter==='planned'&&!q?[['Overdue',late],['Today',t=>t.due===today],['Tomorrow',t=>t.due===tomorrow],['Later',t=>t.due>tomorrow]]:[['',()=>true]];
+ return `<div class="count610"><b>${day616&&total616?done.length+' of '+total616+' done':(q?'Search results':label)+' &middot; '+pending.length+' open'}</b>${lateCount&&!q&&taskFilter!=='overdue'?`<button data-act="task-filter" data-value="overdue">${lateCount} overdue</button>`:''}</div>
+ ${day616&&total616?`<div class="progress616"><progress aria-label="My Day progress" max="${total616}" value="${done.length}"></progress>${pending.length>1||single616?'<button type="button" class="btn btn-small" data-focus616 aria-pressed="'+single616+'">'+(single616?'Show all ('+pending.length+')':'Focus')+'</button>':''}</div>${!pending.length?(filter556||active612?'<p class="small">All done in this view.</p>':'<p class="small">All done for today.</p>'):''}`:''}
+ ${day616&&!single616?daily620(scoped620.filter(my)):''}
+ ${groups.map(([name,fn])=>{const part=visible616.filter(fn);return part.length?`<section>${name?`<h3>${name}</h3>`:''}${part.map(row610).join('')}</section>`:''}).join('')}
+ ${!pending.length&&!done.length?`<p class="empty610">${q?'No matching tasks.':taskFilter==='today'&&filter556?'No tasks in this category today.':taskFilter==='today'?'Your day is clear. Add a task or pick one from All tasks.':'No tasks here yet.'}</p>`:''}
+ ${done.length?`<details class="done610" ${q||showDone610||taskFilter==='done'?'open':''}><summary>Completed (${done.length})</summary>${done.map(row610).join('')}</details>`:''}`
+}
+function choices611(){
+ const day=localDate(),picked=new Set(chosen557().map(t=>t.id)),list=data.tasks.filter(t=>t.status!=='done'&&t.due!==day&&!picked.has(t.id)&&(!active612||t.list612===active612)&&(!filter556||(t.project||'personal')===filter556));
+ const selected=new Set(list.filter(t=>t.my610===day).map(t=>t.id));
+ const rank=t=>selected.has(t.id)?0:t.due&&t.due<day?1:t.priority==='high'?2:t.due===shiftDays(day,1)?3:4;
+ list.sort((a,b)=>rank(a)-rank(b)||byDate(a.due,b.due));
+ const d=document.createElement('dialog');d.className='va-modal suggest611';d.setAttribute('aria-labelledby','title611');
+ d.innerHTML=`<h2 id="title611">Suggestions</h2><p>${filter556?esc(catLabel556(filter556)):'All categories'} &middot; Pick tasks for today. Deadlines stay the same.</p><input type="search" placeholder="Find a task" aria-label="Search suggestions"><div class="suggestions611"></div><small>Tasks due today and Top 3 priorities already appear in My Day.</small><div class="actions611"><button class="btn" data-skip611>Cancel</button><button class="btn btn-primary" data-save611>Save</button></div>`;
+ const box=d.querySelector('.suggestions611'),find=d.querySelector('input'),saveBtn=d.querySelector('[data-save611]');
+ const update=()=>saveBtn.textContent='Save ('+selected.size+')';
+ function draw(){
+ const q=find.value.trim().toLowerCase();
+ box.innerHTML=list.map((t,i)=>{
+ if(!(t.title+' '+catLabel556(t.project)).toLowerCase().includes(q))return '';
+ const due=t.due?(t.due<day?'Overdue - ':'')+shortDate(t.due):'No deadline';
+ return `<label><input type="checkbox" data-sel611="${i}" ${selected.has(t.id)?'checked':''}><span>${esc(t.title)}<small>${t.priority==='high'?'&#9733; Important &middot; ':''}${esc(catLabel556(t.project))} &middot; ${esc(due)}</small></span></label>`
+ }).join('')||`<p>${q?'No matching tasks.':'No other open tasks in this view.'}</p>`;
+ update()
+ }
+ find.oninput=draw;box.onchange=e=>{const t=list[Number(e.target.dataset.sel611)];if(t){selected[e.target.checked?'add':'delete'](t.id);update()}};
+ d.querySelector('[data-skip611]').onclick=()=>d.close();
+ saveBtn.onclick=()=>{
+ if(localDate()!==day){d.close();render();return notify('Day changed. Open Suggestions again.')}
+ const changes=list.filter(t=>selected.has(t.id)!==(t.my610===day)),old=data.tasks;
+ const ids=new Set(changes.map(t=>t.id));
+ data.tasks=old.map(t=>ids.has(t.id)?{...t,my610:selected.has(t.id)?day:'',editedAt:new Date().toISOString()}:t);
+ if(changes.length&&!save()){data.tasks=old;saveBtn.textContent='Retry save';return}
+ d.close();query610='';taskFilter='today';render()
+ };
+ d.onclose=()=>d.remove();draw();document.body.append(d);d.showModal();d.querySelector('[data-skip611]').focus({preventScroll:true})
+}
+function undo611(task){
+ const id=task.id,stamp=task.completedAt,el=$('#toast');
+ clearTimeout(toastTimer);el.textContent='';el.className='toast-visible undo611';
+ const label=document.createElement('span'),button=document.createElement('button');
+ const next615=data.tasks.find(x=>x.id===task.nextOccurrenceId&&x.status==='todo');label.textContent=next615?'Completed. Next: '+shortDate(next615.due):'Completed '+task.title;button.textContent='Undo';button.type='button';el.append(label,button);
+ const dismiss=()=>{el.className='';el.textContent=''};
+ button.onclick=()=>{
+ const current=data.tasks.find(t=>t.id===id&&t.status==='done'&&t.completedAt===stamp);
+ clearTimeout(toastTimer);dismiss();if(current)toggleTask(current)
+ };
+ toastTimer=setTimeout(dismiss,8500)
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-suggest611]'))choices611()});
+function bind610(){
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-due610]');if(b)b.form.elements.due.value=b.dataset.due610===''?'':shiftDays(localDate(),Number(b.dataset.due610))});
+ document.addEventListener('input',e=>{if(e.target.id==='search610'){query610=e.target.value;$('#task-results').innerHTML=list610()}});
+ document.addEventListener('toggle',e=>{const d=e.target;if(!d.isConnected)return;if(d.matches('.done610'))showDone610=d.open;if(d.matches('[data-stepgroup]'))expanded610[d.open?'add':'delete'](d.dataset.stepgroup);if(d.matches('.tools610'))tools610=d.open},true);
+ document.addEventListener('click',e=>{
+ if(e.target.closest('[data-act=task-filter]'))query610='';
+ const b=e.target.closest('[data-star610],[data-step610]');if(!b)return;
+ const t=data.tasks.find(x=>x.id===(b.dataset.star610||b.dataset.key610));if(!t)return;
+ const old=JSON.stringify(t);
+ if('star610'in b.dataset){if(t.priority==='high')t.priority=t.beforeStar610==='low'?'low':'medium';else{t.beforeStar610=t.priority;t.priority='high'}}
+ else t.steps610[Number(b.dataset.step610)].done=b.checked;
+ t.editedAt=new Date().toISOString();if(!save())data.tasks[data.tasks.indexOf(t)]=JSON.parse(old);
+ $('#task-results').innerHTML=list610()
+ },true)
+}
+bind610();
+const nav618=document.getElementById('bottom-nav');
+if(nav618&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--nav618',nav618.offsetHeight+'px')).observe(nav618);
+document.addEventListener('click',e=>{
+ if(!e.target.closest('[data-add618]'))return;
+ const field=document.querySelector('#quick555 input[name=title]');
+ field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:'instant'})
+});
+(function(){
+let g;
+function reset(){if(g)delete g.row.dataset.drag617;g=null}
+document.addEventListener('touchstart',e=>{
+ reset();
+ const title=e.target.closest('#task-results .title610');
+ if(!title||e.touches.length!==1)return;
+ const p=e.touches[0],row=title.closest('.line610');
+ if(p.clientX<25||p.clientX>innerWidth-25||row.querySelector('.tick610').ariaPressed==='true')return;
+ g={row,title,x:p.clientX,y:p.clientY}
+},{passive:true});
+document.addEventListener('touchcancel',reset);
+document.addEventListener('touchmove',e=>{
+ if(!g)return;
+ const p=e.touches[0],x=p.clientX-g.x,y=p.clientY-g.y;
+ if(Math.abs(y)>10&&Math.abs(y)*1.5>Math.abs(x))return reset();
+ if(Math.abs(x)<12&&!g.drag)return;
+ g.drag=true;
+ g.row.dataset.drag617=Math.abs(x)<68?'Keep swiping':x>0?'Release to complete':'Release for options'
+},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(!g)return;
+ const {title,row,x,y,drag}=g,p=e.changedTouches[0],dx=p.clientX-x;
+ reset();if(!drag)return;
+ if(e.cancelable)e.preventDefault();
+ if(!row.isConnected||Math.abs(dx)<68||Math.abs(dx)<1.8*Math.abs(p.clientY-y))return;
+ if(dx>0)return row.querySelector('.tick610').click();
+ document.querySelector('.actions617')?.remove();
+ const box=document.createElement('div'),star=row.querySelector('.star610');
+ box.className='actions617';
+ function add(label,fn){const b=document.createElement('button');b.type='button';b.className='btn btn-small';b.textContent=label;b.onclick=()=>{box.remove();fn()};box.append(b)}
+ add(star.getAttribute('aria-pressed')==='true'?'Unstar':'Important',()=>star.click());
+ add('Reschedule',()=>{const t=data.tasks.find(t=>t.id===title.dataset.id);if(t){if(t.time613||t.repeat&&t.repeat!=='none')taskForm(t);else reschedule562(t)}});
+ add('Close',()=>title.focus());
+ row.append(box)
+},{passive:false});
+})();
 function tasksPage(){
- const today=localDate(),missions=data.settings.missionDays?.[today]||[],done=t=>t.status==='done';
- const due=data.tasks.filter(t=>t.due===today),total=due.length+missions.length,count=due.filter(done).length+missions.filter(x=>x.done).length;
- const late=t=>!done(t)&&t.due&&t.due<today;
- const groups=[['Overdue',late],['Due today',t=>!done(t)&&t.due===today],['Upcoming',t=>!done(t)&&t.due>today],['No deadline',t=>!done(t)&&!t.due],['Completed',done]];
- const filters=[['open','Open'],['today','Today'],['attention','Needs attention'],['tomorrow','Tomorrow'],['overdue','Overdue'],['done','Done'],['all','All']];
- const tasks=data.tasks.filter(t=>(!filter556||(t.project||'personal')===filter556)&&({open:!done(t),today:t.due===today,attention:!done(t)&&t.due&&t.due<=today,tomorrow:t.due===shiftDays(today,1),overdue:late(t),done:done(t),all:true})[taskFilter]);
- const order={high:0,medium:1,low:2};
- const list=groups.map(([title,test])=>{
- const items=tasks.filter(test).sort((a,b)=>title==='Completed'?String(b.completedAt||'').localeCompare(a.completedAt||''):byDate(a.due,b.due)||order[a.priority]-order[b.priority]);
- return items.length?`<section class="group555"><h3>${title} <small>${items.length}</small></h3><div class="card list-card">${items.map(taskRow).join('')}</div></section>`:''
- }).join('');
- const schedule=missions.length?`<section class="card sched555"><div class="flex-between"><h3>Today&rsquo;s schedule</h3><button class="btn btn-small" data-plan>Edit plan</button></div>${missions.map((m,i)=>`<label><input class="check" type="checkbox" data-m555="${i}" data-date555="${today}" ${m.done?'checked':''}><time>${esc(m.time)}</time><span class="${m.done?'completed':''}">${esc(m.title)}</span></label>`).join('')}</section>`:'';
- return `<div id="todo555"><header class="card top555"><div class="flex-between"><div><span class="eyebrow">${esc(shortDate(today))}</span><h2>My to-do list</h2></div><button class="btn" data-act="new-task">Full task form</button></div>
- <div class="progress555"><b>${count} of ${total} done today</b><span>${data.tasks.filter(late).length} overdue</span></div><progress max="${total||1}" value="${count}" aria-label="Today tasks and schedule"></progress>
- <form id="quick555"><input class="field" required maxlength="140" name="title" aria-label="Task title" value="${esc(draft555.title)}" placeholder="What needs doing?"><select class="field" name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||"personal")}</select><select class="field" aria-label="Due date" name="when"><option value="0">Today</option><option value="1" ${draft555.when==="1"?"selected":""}>Tomorrow</option><option value="" ${draft555.when===""?"selected":""}>No deadline</option></select><label><input type="checkbox" name="priority" ${draft555.high?"checked":""}> High priority</label><button class="btn btn-primary">+ Add</button></form></header>
- ${morning564()}${panel557()}${tomorrow562()}${endDay563()}${schedule}${habits558()}
- <div class="f544-fast">${filters.map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="task-filter" data-value="${k}" aria-pressed="${taskFilter===k}">${v}</button>`).join('')}</div>
- <div class="find556"><select class="field" id="cat556" aria-label="Filter checklist by category"><option value="">All categories</option>${catMenu556(filter556)}</select><input class="field" type="search" id="task-search" aria-label="Search checklist" placeholder="Search checklist"></div>
- <div id="task-results">${list}</div><p class="small muted" id="empty555" ${list?'hidden':''}>${list?'No matching tasks.':'No tasks in this view.'}</p></div>`
+ const today=localDate(),missions=data.settings.missionDays?.[today]||[];
+ const tabs=[['today','My Day'],['important','Important'],['planned','Planned'],['open','All tasks']];
+ const schedule=missions.length?`<section class="card sched555"><h3>Today's schedule</h3>${missions.map((m,i)=>`<label><input class="check" type="checkbox" data-m555="${i}" data-date555="${today}" ${m.done?'checked':''}><time>${esc(m.time)}</time><span>${esc(m.title)}</span></label>`).join('')}</section>`:'';
+ const when=draft555.title?draft555.when:taskFilter==='tomorrow'?'1':taskFilter==='open'?'':'0';
+ return `<div id="todo555" class="simple610">
+ <div class="views610">${tabs.map(([k,v])=>`<button data-act="task-filter" data-value="${k}" aria-pressed="${taskFilter===k||k==='open'&&taskFilter==='all'}">${v}</button>`).join('')}<button type="button" data-add618 aria-label="Quick add task">+</button></div>
+ <div class="head610"><div><small>${esc(parseDate(today).toLocaleDateString('en-PH',{weekday:'long',month:'short',day:'numeric'}))}</small><h2>${tabs.find(x=>x[0]===taskFilter)?.[1]||esc(taskFilter==='attention'?'Needs attention':taskFilter[0].toUpperCase()+taskFilter.slice(1))}</h2></div><div class="act611"><button class="btn btn-small" data-suggest611>Suggestions</button><button class="btn btn-small" data-act="new-task" aria-label="New task with details">+</button></div></div>
+ <form id="quick555"><input required maxlength="140" autocomplete="off" name="title" aria-label="Task title" value="${esc(draft555.title)}" placeholder="${active612?esc('Add to '+selected612().name):'Task, e.g. Workout bukas 6am'}"><button class="btn btn-primary" type="submit">Add</button>
+ <div id="preview613" aria-live="polite">${preview613(draft555.title,when,draft555.off613)}</div><details><summary>Options</summary><div class="options610"><select name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||'personal')}</select><select name="when" aria-label="Due date">${[['0','Today'],['1','Tomorrow'],['','No deadline']].map(x=>option(...x,when)).join('')}</select><select name="repeat" aria-label="Repeat task">${menu615(draft555.repeat)}</select><label><input type="checkbox" name="priority" ${draft555.high||(!draft555.title&&taskFilter==='important')?'checked':''}> Important</label></div></details></form>
+ <details class="filters618" ${active612||query610||filter556?"open":""}><summary>Search &amp; lists${filter556?" &middot; "+esc(catLabel556(filter556)):""}${active612?" &middot; "+esc(selected612().name):""}</summary>${menu612()}<div class="find610"><select id="cat556" aria-label="Filter category"><option value="">All categories</option>${catMenu556(filter556)}</select><input type="search" id="search610" aria-label="Search all task lists" placeholder="Search tasks" value="${esc(query610)}"></div><label class="sort619">Sort by<select class="field" id="sort619">${option("smart","Smart",sort619)}${option("date","Due date",sort619)}</select></label></details>
+ <div id="task-results">${list610()}</div>
+ ${review621()}<details class="tools610" ${tools610?'open':''}><summary>Planning tools</summary>${sectionLinks(true)}${panel557()}${schedule}${habits558()}${morning564()}${tomorrow562()}${endDay563()}</details></div>`
 }
 function wire555(){
  document.addEventListener('change',e=>{if(e.target.id==='cat556'){filter556=e.target.value;if(!draft555.title)draft555.project=filter556||'personal';render()}});
- document.addEventListener('input',e=>{const f=e.target.closest('#quick555');if(f)draft555={project:f.elements.project.value,title:f.elements.title.value,when:f.elements.when.value,high:f.elements.priority.checked}});
+ document.addEventListener('input',e=>{const f=e.target.closest('#quick555');if(f)draft555={repeat:f.elements.repeat.value,off613:draft555.off613,project:f.elements.project.value,title:f.elements.title.value,when:f.elements.when.value,high:f.elements.priority.checked}});
  document.addEventListener('submit',e=>{
  if(e.target.id!=='quick555')return;
  e.preventDefault();
- const f=new FormData(e.target),title=f.get('title').trim(),when=f.get('when');
+ const f=new FormData(e.target),raw=f.get('title').trim(),smart=draft555.off613?null:parse613(raw,f.get('when')),title=smart?.title||raw,when=smart?.when??f.get('when');
  if(!title)return notify('Enter a task title.');
  const due=when===''?'':shiftDays(localDate(),Number(when));
- const t={id:id(),title,due,priority:f.has('priority')?'high':'medium',status:'todo',notes:'',repeat:'none',project:f.get('project'),createdAt:new Date().toISOString()};
+ if(!due&&f.get('repeat')!=='none')return notify('Select a start date to repeat this task.');const t={id:id(),title,due,time613:smart?.time||"",list612:active612,priority:f.has('priority')?'high':'medium',status:'todo',notes:'',repeat:f.get('repeat'),project:f.get('project'),createdAt:new Date().toISOString()};
  data.tasks.push(t);if(!save()){data.tasks.pop();return}
- if(filter556)filter556=t.project;draft555={title:'',when:'0',high:false};taskFilter='open';render()
+ if(filter556)filter556=t.project;draft555={title:'',when:'0',high:false};query610='';taskFilter=taskFilter==='important'&&t.priority==='high'?'important':when==='0'?'today':when!==''?'planned':'open';render();$('#quick555 input[name=title]')?.focus({preventScroll:true})
  });
  document.addEventListener('change',e=>{
  const el=e.target;if(!el.matches('[data-m555]'))return;
@@ -1261,7 +1504,98 @@ function wire555(){
  });
  window.addEventListener('plan555',()=>{if(page==='tasks')render()})
 }
+function delay614(t){return [0,5,10,15,30,60,-1].includes(t.alert614)?t.alert614:10}
+function controls614(t){
+ return `<label>Reminder for timed tasks<select class="field" name="alert614">${[[-1,'Off'],[0,'At start'],[5,'5 minutes before'],[10,'10 minutes before'],[15,'15 minutes before'],[30,'30 minutes before'],[60,'1 hour before']].map(x=>option(...x,delay614(t))).join('')}</select></label><small>Alerts run while the app is active. For closed-app reminders, save the task and import its calendar file.</small><div class="links614">${t.id?'<button type="button" class="btn btn-small" data-calendar614>Add to calendar</button>':''}<button type="button" class="btn btn-small" data-browser614>${localStorage.getItem('enal614notify')==='on'?'Disable browser alerts':'Enable browser alerts'}</button></div><small id="feedback614" role="status"></small>`
+}
+function export614(form){
+ const f=new FormData(form),date=f.get('due'),time=f.get('time613'),delay=Number(f.get('alert614')),title=f.get('title').trim();
+ if(!date||!time||!title||!form.reportValidity())return $('#feedback614').textContent='Enter a task name, date and time first.';
+ const escape=s=>String(s).replace(/\\/g,'\\\\').replace(/[\r\n]+/g,'\\n').replace(/[;,]/g,'\\$&');
+ function fold(s){let line='',n=0;for(const ch of s){const size=new TextEncoder().encode(ch).length;if(n+size>73){line+='\r\n ';n=1}line+=ch;n+=size}return line}
+ const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ENAL OS//Planner//EN','BEGIN:VEVENT','UID:'+encodeURIComponent(form.dataset.id)+'@enal-os.local','DTSTAMP:'+stamp,'DTSTART:'+date.replaceAll('-','')+'T'+time.replaceAll(':','')+'00','DURATION:PT15M','SUMMARY:'+escape(title)];
+ if(delay>=0)lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+escape(title),'TRIGGER:'+(delay?'-PT'+delay+'M':'PT0M'),'END:VALARM');
+ lines.push('END:VEVENT','END:VCALENDAR');
+ downloadText('ENAL-'+date+'.ics',lines.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');
+ $('#feedback614').textContent='Open the file in Calendar and check the alert. This exports one occurrence. Later edits do not sync.'
+}
+function bind614(){
+ const key='enal614seen',notifyKey='enal614notify';let shown='',seen={};
+ try{seen=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+ const card=document.createElement('aside');card.className='alert614';card.hidden=true;card.setAttribute('aria-live','polite');document.body.append(card);
+ function scan(){
+ const now=Date.now();
+ const alerts=data.tasks.filter(t=>t.status!=='done'&&t.due&&t.time613&&delay614(t)>=0).map(t=>{
+ const at=new Date(t.due+'T'+t.time613).getTime(),token=JSON.stringify([t.id,t.due,t.time613,delay614(t)]);
+ return {t,at,token,start:at-delay614(t)*60000}
+ }).filter(x=>x.start<=now&&now<x.at+3600000&&!seen[x.token]?.closed).sort((a,b)=>b.start-a.start);const next=alerts[0];
+ if(!next){card.hidden=true;shown='';return}
+ const {t,at,token}=next,remaining=Math.ceil((at-now)/60000),label=remaining>0?'In '+remaining+' min':remaining===0?'Due now':'Past due';
+ const display=JSON.stringify([token,label,t.title,alerts.length]);
+ if(shown!==display){
+ shown=display;card.hidden=false;card.innerHTML=`<small>${label} &middot; ${clock613(t.time613)}</small><strong>${esc(t.title)}</strong><div><button class="btn btn-small" data-act="edit-task" data-id="${esc(t.id)}">View task</button><button class="btn btn-small" data-dismiss614>Dismiss${alerts.length>1?' ('+alerts.length+')':''}</button></div>`;
+ card.querySelector('[data-dismiss614]').onclick=()=>{seen[token]={closed:true,at};persist();scan()}
+ }
+ for(const {t,at,token} of alerts)if(!seen[token]&&localStorage.getItem(notifyKey)==='on'&&window.Notification?.permission==='granted'&&navigator.serviceWorker?.controller){
+ seen[token]={at};persist();
+ navigator.serviceWorker.ready.then(r=>r.showNotification('ENAL OS', {body:'Scheduled task at '+clock613(t.time613),tag:'enal-task-'+t.id,data:{planner614:true}})).catch(()=>{})
+ }
+ }
+ function persist(){try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([,v])=>v?.at>Date.now()-86400000))))}catch{}}
+ document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-browser614],[data-calendar614]');if(!b)return;
+ if(b.hasAttribute('data-calendar614'))return export614(b.form);
+ const msg=$('#feedback614');
+ if(localStorage.getItem(notifyKey)==='on'){localStorage.removeItem(notifyKey);b.textContent='Enable browser alerts';msg.textContent='Browser alerts disabled. In-app alerts remain available.';return}
+ if(!window.Notification||!navigator.serviceWorker?.controller){msg.textContent='Browser alerts need a supported installed or HTTPS app. Use the calendar file here.';return}
+ try{if(await Notification.requestPermission()==='granted'){localStorage.setItem(notifyKey,'on');b.textContent='Disable browser alerts';msg.textContent='Browser alerts enabled for this device while ENAL OS runs.';scan()}else msg.textContent='Permission not granted. In-app alerts still work.'}catch{msg.textContent='Browser alerts unavailable. Use Add to calendar.'}
+ });
+ setInterval(scan,15000);window.addEventListener('focus',scan);document.addEventListener('visibilitychange',scan);
+ new MutationObserver(scan).observe($('#page'),{childList:true});scan()
+}
+
 wire555();
+queueMicrotask(bind614);
+function clock613(v){
+ if(!/^\d\d:\d\d$/.test(v||''))return '';
+ const h=Number(v.slice(0,2));return (h%12||12)+v.slice(2)+(h<12?' AM':' PM')
+}
+function parse613(raw,fallback){
+ let title=raw.trim(),time='',when=fallback;
+ const tm=title.match(/\s+(?:(?:at|ng|nang|alas)\s+)?(?:(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*([ap])\.?m\.?|([01]?\d|2[0-3]):([0-5]\d))$/i);
+ if(tm){
+ time=pad(tm[4]!==undefined?Number(tm[4]):Number(tm[1])%12+(tm[3].toLowerCase()==='p'?12:0))+':'+(tm[2]||tm[5]||'00');
+ title=title.slice(0,tm.index).trim();if(when==='')when='0'
+ }
+ const date=title.match(/\s+(?:(?:on|sa)\s+)?(today|ngayon|mamaya|tomorrow|bukas|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miyerkules|huwebes|biyernes|sabado|linggo)$/i);
+ if(date){
+ const word=date[1].toLowerCase(),week=['sunday','monday','tuesday','wednesday','thursday','friday','saturday','linggo','lunes','martes','miyerkules','huwebes','biyernes','sabado'],i=week.indexOf(word);
+ when=i>=0?String((i%7-new Date().getDay()+7)%7):['bukas','tomorrow'].includes(word)?'1':'0';
+ title=title.slice(0,date.index).trim()
+ }
+ if(!title||(!date&&!tm))return null;
+ return {title,when,time}
+}
+function preview613(title,when,off){
+ const p=parse613(title,when);
+ if(!p)return '';
+ return `<span>${off?'Keeping original text':esc(p.title)+' &middot; '+esc(shortDate(shiftDays(localDate(),+p.when)))+' '+clock613(p.time)+(p.time?' &middot; 10 min alert':'')}</span><button type="button" data-toggle613>${off?'Use schedule':'Keep text'}</button>`
+}
+function bind613(){
+ document.addEventListener('input',e=>{
+ const f=e.target.closest('#quick555');if(!f)return;
+ if(e.target.name==='title'||e.target.name==='when')draft555.off613=e.target.name==='when';
+ $('#preview613').innerHTML=preview613(f.elements.title.value,f.elements.when.value,draft555.off613)
+ });
+ document.addEventListener('click',e=>{
+ if(!e.target.closest('[data-toggle613]'))return;
+ const f=$('#quick555');draft555.off613=!draft555.off613;
+ $('#preview613').innerHTML=preview613(f.elements.title.value,f.elements.when.value,draft555.off613)
+ })
+}
+bind613();
+
 
 function fund546(grab,cash,target,change,pending){
  const inputs=[grab,cash,target,change,pending];
@@ -1553,7 +1887,7 @@ bindQuota547();
 function financePage(){const ft=financeTotals(),net=ft.income-ft.expense,goal=Math.max(0,Number(data.settings.monthlyGoal)||0),bills=orderedBills(),payments=[...data.billPayments].sort((a,b)=>byDate(b.date,a.date)).slice(0,5);let tx=[...data.transactions].sort((a,b)=>byDate(b.date,a.date));if(transactionFilter==='month')tx=tx.filter(x=>monthKey(x.date)===monthKey(localDate()));else if(transactionFilter==='income'||transactionFilter==='expense')tx=tx.filter(x=>x.type===transactionFilter);return dailyAccountsPanel()+financeGroup('optional','Optional tools & previous records',quotaPanel547()+debtPanel545()+financeGroup('grab','Grab earnings & costs',grabFinancePanel())+financeGroup('records','Bills, transactions & payments',`<div class="finance-split" style="margin-top:18px"><section class="card card-pad"><div class="card-head"><h3>▣ Bills & due dates</h3><button class="btn btn-primary btn-small" data-act="new-bill">＋ Add bill</button></div>${bills.length?bills.map(billRow).join(''):empty('▣','Add motorcycle, feeds, electric, phone, Wi-Fi, or any recurring bill.')}</section><section class="card card-pad"><div class="card-head"><h3>Recent money records</h3><select class="select-chip" id="transaction-filter" aria-label="Filter records"><option value="month" ${transactionFilter==='month'?'selected':''}>This month</option><option value="all" ${transactionFilter==='all'?'selected':''}>All time</option><option value="income" ${transactionFilter==='income'?'selected':''}>Income</option><option value="expense" ${transactionFilter==='expense'?'selected':''}>Expenses</option></select></div>${tx.length?tx.slice(0,35).map(t=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(t.category||'Other')}${t.note?' • '+esc(t.note.slice(0,60)):''}</div><div class="item-sub">${esc(shortDate(t.date))}${t.billPaymentId?' • Bill payment':''}</div></div><div class="item-actions"><strong class="small money-display ${t.type==='income'?'money-positive':'money-negative'}">${t.type==='income'?'+':'−'}${money(t.amount)}</strong>${t.billPaymentId?'':`<button class="btn btn-small" data-act="edit-transaction" data-id="${esc(t.id)}">✎</button>`}</div></div>`).join(''):empty('₱','No money records yet. Start with your first Grab earning or expense.')}</section></div><div class="section-head"><h2 class="section-title">Payment history</h2></div><section class="card list-card">${payments.length?payments.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.billName||'Bill')} • ${money(p.amount)}</div><div class="item-sub">Paid ${shortDate(p.date)} • Scheduled ${shortDate(p.dueDate)}</div></div><button class="btn btn-small" data-act="undo-bill" data-id="${esc(p.id)}">Undo</button></div>`).join(''):empty('✓','Your paid bills will appear here.')}</section><p class="note warn" style="margin-top:15px"><strong>Financial note:</strong> Monthly net is income minus logged expenses, not your bank or GCash balance. When you tap Pay on a bill, its amount is automatically logged as an expense. Don't add that payment twice.</p>`)+financeGroup('budget','Monthly target & budget',`<section class="card card-pad" style="margin-top:18px"><div class="flex-between"><h3 style="margin:0;font-size:16px">Monthly income target</h3><button class="btn btn-small" data-act="edit-goal">✎ Set target</button></div><div class="flex-between" style="margin:12px 0 9px"><strong>${money(ft.income)} <span class="muted small">of ${goal?money(goal):'no target set'}</span></strong><span class="pill">${goal?Math.min(100,Math.round(ft.income/goal*100))+'%':'—'}</span></div><div class="meter"><div style="width:${goal?Math.min(100,ft.income/goal*100):0}%"></div></div>${goal?`<div class="small muted" style="margin-top:9px">${money(Math.max(0,goal-ft.income))} remaining to target</div>`:''}</section>`+smartBudgetPanel())+financeGroup('week','Weekly cash flow & bill forecast',weeklyMoneyOverview()+billPressurePanel())+`<button class="btn" data-act="new-transaction">Add transaction</button>`)}
 function ideasPage(){const ideas=[...data.ideas].filter(i=>ideaFilter==='all'||i.status===ideaFilter).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));return `<div class="welcome"><div><h2>Idea Vault</h2><p>Capture now, organize later. Turn ideas into real action.</p></div><button class="btn btn-primary" data-act="new-idea">＋ Capture idea</button></div><div class="toolbar">${[['all','All'],['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="idea-filter" data-value="${k}" aria-pressed="${ideaFilter===k}">${v}</button>`).join('')}</div><div class="idea-grid">${ideas.length?ideas.map(i=>`<section class="card idea-card"><div class="flex-between"><span class="pill ${i.status==='actioned'?'done':''}">${esc(i.status||'inbox')}</span><span class="muted small">${esc(i.category||'General')}</span></div><h3>${esc(i.title)}</h3><p>${esc(i.details||'No details yet.')}</p><div class="foot"><button class="btn btn-small" data-act="edit-idea" data-id="${esc(i.id)}">✎ Edit</button><button class="btn btn-small" data-act="idea-task" data-id="${esc(i.id)}">☑ To task</button></div></section>`).join(''):empty('✦','Your next big idea starts here. Capture anything — Grab, business, or personal plans.')}</div>`}
 function veloraPage(){const p=projectProgress(),items=[...data.projectItems].filter(x=>projectFilter==='all'||x.status===projectFilter).sort((a,b)=>byDate(a.due,b.due));return `<div class="welcome"><div><h2>Velora — strategy & execution</h2><p>A personal roadmap and action list, kept separate from the real project repository.</p></div></div><section class="card project-hero"><div class="flex-between"><div><span class="eyebrow" style="color:#bdcbff">AUTOMOTIVE PROJECT</span><h2>One clear next move at a time.</h2></div><strong style="font-size:26px">${p.pct}%</strong></div><p>${p.done} / ${p.all} tracked items completed. This is your personal checklist, not verified Git/GitHub status.</p><div class="meter" style="margin-top:15px"><div style="width:${p.pct}%"></div></div></section><div class="section-head"><h2 class="section-title">Strategic game plan</h2><button class="btn" data-act="edit-strategy">✎ Edit strategy</button></div><div class="strategy-grid">${[['vision','Vision'],['focus','Current focus'],['next','Next move'],['risk','Guardrails / risks']].map(([key,label])=>`<div class="strategy-box"><div class="heading">${label}</div><div class="body">${cleanText(data.strategy[key]||'Not set')}</div></div>`).join('')}</div><section class="card card-pad" style="margin-top:18px"><div class="card-head"><h3>↗ Next Velora actions</h3><span class="pill velora">Manual project tracking</span></div>${veloraNextActions().length?veloraNextActions().map(item=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(item.title)}</div><div class="item-sub">${item.due?`Target ${esc(shortDate(item.due))}`:'No target date yet'}</div></div><div class="item-actions"><span class="pill ${esc(item.status)}">${esc(item.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(item.id)}">Edit</button></div></div>`).join(''):empty('◈','No active milestones yet. Add a verified next action before you start work.')}</section><div class="section-head"><h2 class="section-title">Roadmap & milestones</h2></div><div class="toolbar">${[['all','All'],['planned','Planned'],['doing','In progress'],['blocked','Blocked'],['done','Done']].map(([k,v])=>`<button class="btn btn-filter btn-small" data-act="project-filter" data-value="${k}" aria-pressed="${projectFilter===k}">${v}</button>`).join('')}</div><section class="card list-card">${items.length?items.map(p=>`<div class="row-item"><div class="main-info"><div class="item-title">${esc(p.title)}</div><div class="item-sub">${p.due?shortDate(p.due):'No target date'}${p.notes?' • '+esc(p.notes.slice(0,90)):''}</div></div><div class="item-actions"><span class="pill ${esc(p.status)}">${esc(p.status)}</span><button class="btn btn-small" data-act="edit-project" data-id="${esc(p.id)}">✎</button></div></div>`).join(''):empty('◈','Add milestones like validation, automotive UI, release checklist, or deployment planning.')}</section><p class="note" style="margin-top:15px"><strong>Safety rule:</strong> A milestone marked “Done” here is only a personal update. Code reviews, tenant isolation, tests, approvals, and actual deployment must be verified separately in Velora.</p>`}
-function calEvents(day){return [...data.tasks.filter(t=>t.due===day).map(t=>({kind:'task',label:t.title,done:t.status==='done'})),...orderedBills().filter(b=>billNextDate(b)===day).map(b=>({kind:'bill',label:`${b.name} • ${money(b.amount)}`}))]}
+function calEvents(day){return [...data.tasks.filter(t=>t.due===day).map(t=>({kind:'task',label:[clock613(t.time613),t.title].filter(Boolean).join(' - '),done:t.status==='done'})),...orderedBills().filter(b=>billNextDate(b)===day).map(b=>({kind:'bill',label:`${b.name} • ${money(b.amount)}`}))]}
 function calendarPage(){const [yr,mo]=calMonth.split('-').map(Number),first=new Date(yr,mo-1,1),days=new Date(yr,mo,0).getDate(),offset=(first.getDay()+6)%7;const cells=[];for(let i=0;i<offset;i++)cells.push('<div class="cal-day blank"></div>');for(let d=1;d<=days;d++){const date=`${yr}-${pad(mo)}-${pad(d)}`,e=calEvents(date);cells.push(`<button class="cal-day ${date===localDate()?'today':''} ${selectedCalDate===date?'selected':''}" data-act="cal-day" data-date="${date}" aria-label="${shortDate(date)} ${e.length} items">${d}<div class="dots">${e.slice(0,4).map(x=>`<span class="dot ${x.kind==='bill'?'bills':''}"></span>`).join('')}</div></button>`)}const ev=calEvents(selectedCalDate);return `<div class="welcome"><div><h2>Calendar & deadlines</h2><p>See tasks and payments together.</p></div><button class="btn btn-primary" data-act="new-task">＋ Plan task</button></div><div class="calendar-wrap"><section class="card calendar-card"><div class="calendar-header"><button class="btn btn-small" data-act="cal-prev" aria-label="Previous month">←</button><strong>${first.toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</strong><button class="btn btn-small" data-act="cal-next" aria-label="Next month">→</button></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="cal-weekday">${x}</div>`).join('')}${cells.join('')}</div></section><section class="card card-pad"><div class="card-head"><h3>${shortDate(selectedCalDate)}</h3><button class="btn btn-small" data-act="cal-today">Today</button></div>${ev.length?ev.map(x=>`<div class="row-item"><span class="pill ${x.kind==='bill'?'soon':x.done?'done':'velora'}">${esc(x.kind)}</span><div class="item-title">${esc(x.label)}</div></div>`).join(''):empty('▦','No scheduled items on this date.')}</section></div><p class="note" style="margin-top:15px">Reminders in version 1 appear inside the dashboard and calendar. Background push notifications and phone alarms are not yet supported.</p>`}
 function journalPage(){
  const entries=[...data.journals].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
@@ -1796,7 +2130,7 @@ function healthPanel577(){
  const storage=readable?(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':(bytes/1024).toFixed(1)+' KB'):'Unavailable';
  const row=(label,value,detail)=>`<div class="health-row577"><div><strong>${label}</strong><small>${detail}</small></div><b>${esc(value)}</b></div>`;
  const last=meta.lastBackupRequestedAt,age=Number.isFinite(Date.parse(last))?Math.max(0,Math.floor((Date.now()-Date.parse(last))/86400000)):null;
- return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.0.7</span></div>
+ return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.2.1</span></div>
  ${row('Local records',storageIssue?'Needs recovery':writeFailed?'Save failed':readable?'Readable':'Unavailable','Current browser storage')}
  ${row('Record size',storage,'Approximate UTF-8 size, including local copies')}
  ${row('Last saved',saveTimeLabel(meta.lastSavedAt),'Latest successful save recorded')}
@@ -1815,14 +2149,14 @@ async function inspectHealth577(){
  label.textContent='Checking...';
  try{
  if(!('serviceWorker'in navigator)||!('caches'in window)){label.textContent='Not supported';return}
- const cacheName='enal-os-app-shell-v6.0.7-20261216';
+ const cacheName='enal-os-app-shell-v6.2.1-20261217';
  if(!(await caches.keys()).includes(cacheName)){label.textContent='Not cached yet';return}
- const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.0.7','styles.css?v=6.0.7','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+ const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.2.1','styles.css?v=6.2.1','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
  const complete=(await Promise.all(files.map(f=>cache.match(new URL(f,location.href))))).every(Boolean);
  if(!complete){label.textContent='Incomplete cache';return}
  const controller=navigator.serviceWorker.controller;if(!controller){label.textContent='Awaiting activation';return}
  const version=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null)},1000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};try{controller.postMessage('ENAL_VERSION',[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(null)}});
- label.textContent=version==='6.0.7'?'Ready':version?'Reopen to align versions':'Controller version unverified'
+ label.textContent=version==='6.2.1'?'Ready':version?'Reopen to align versions':'Controller version unverified'
  }catch{label.textContent='Check unavailable'}
 }
 document.addEventListener('click',async e=>{
@@ -1839,11 +2173,11 @@ document.addEventListener('click',async e=>{
 window.addEventListener('online',inspectHealth577);window.addEventListener('offline',inspectHealth577);
 navigator.serviceWorker?.addEventListener('controllerchange',inspectHealth577);
 
-function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v6.0.7 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
+function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v6.2.1 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
 function modal(title,content){$('#dialog-root').innerHTML=`<div class="dialog-overlay" data-act="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="dialog-close" type="button" data-act="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">${content}</div></div></div>`;setTimeout(()=>$('#dialog-root .field')?.focus(),30)}
 const footer=(button='Save')=>`<div class="dialog-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit">${esc(button)}</button></div>`;
 const option=(v,label,selected)=>`<option value="${esc(v)}" ${String(selected)===String(v)?'selected':''}>${esc(label)}</option>`;
-function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Plan tomorrow" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${(t.id&&t.project&&!cats556.some(x=>x[0]===t.project)?option(t.project,'Keep existing: '+t.project,t.project):'')+catMenu556(t.project)}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat" ${dreamLink595(t)?'disabled':''}>${[['none','Does not repeat'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(x=>option(...x,t.repeat)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`)}
+function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Plan tomorrow" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"><div class="presets562"><button type="button" class="btn btn-small" data-due610="0">Today</button><button type="button" class="btn btn-small" data-due610="1">Tomorrow</button><button type="button" class="btn btn-small" data-due610="7">In 7 days</button><button type="button" class="btn btn-small" data-due610="">No deadline</button></div></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${(t.id&&t.project&&!cats556.some(x=>x[0]===t.project)?option(t.project,'Keep existing: '+t.project,t.project):'')+catMenu556(t.project)}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat" ${dreamLink595(t)?'disabled':''}>${menu615(t.repeat)}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div><div class="extra610"><label>Scheduled time (optional)<input type="time" class="field" name="time613" value="${esc(t.time613||'')}"></label>${controls614(t)}${field612(t)}<label><input type="checkbox" name="my610" ${t.my610===localDate()?"checked":""}> Pin to My Day without changing the deadline</label><label>Steps (one per line)<textarea class="field" name="steps610" maxlength="4000" placeholder="Draft caption&#10;Design graphic&#10;Schedule post">${esc((t.steps610||[]).map(s=>s.title).join("\n"))}</textarea></label></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`)}
 function transactionForm(t){t=t||{type:'income',amount:'',date:localDate(),category:'Grab',note:''};modal(t.id?'Edit money record':'Record income or expense',`<form id="entity-form" data-entity="transaction" data-id="${esc(t.id||'')}"><div class="form-grid"><div class="input-group"><label class="input-label">Type</label><select class="field" name="type">${[['income','Income (+)'],['expense','Expense (−)']].map(x=>option(...x,t.type)).join('')}</select></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" required min="0.01" step="0.01" placeholder="1500" value="${esc(t.amount)}"></div><div class="input-group"><label class="input-label">Date</label><input class="field" type="date" name="date" required value="${esc(t.date)}"></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['Grab','BYD','Other income','Fuel','Grab Fuel','Grab expense','Food','Pigs Feed','Motor','Bills','Load','Personal','Velora','Other'].map(x=>option(x,x,t.category)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="note" maxlength="500" placeholder="e.g. net Grab earnings; Gixxer fuel">${esc(t.note)}</textarea></div></div>${t.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-transaction" data-id="${esc(t.id)}">Delete record</button>`:''}${footer()}</form>`)}
 function billForm(b){b=b||{name:'',amount:'',nextDue:localDate(),cycle:'monthly',intervalDays:4,category:'Bills',active:true};modal(b.id?'Edit recurring bill':'Add recurring bill',`<form id="entity-form" data-entity="bill" data-id="${esc(b.id||'')}"><div class="form-grid"><div class="input-group full"><label class="input-label">Bill name *</label><input class="field" name="name" maxlength="100" required value="${esc(b.name)}" placeholder="e.g. Motor installment / Pigs feed"></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" min="0.01" step="0.01" required value="${esc(b.amount)}"></div><div class="input-group"><label class="input-label">Next scheduled due date *</label><input class="field" type="date" name="nextDue" required value="${esc(b.nextDue)}"></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="cycle">${[['monthly','Monthly'],['weekly','Every 7 days'],['interval','Every N days']].map(x=>option(...x,b.cycle)).join('')}</select></div><div class="input-group"><label class="input-label">N days (if applicable)</label><input class="field" type="number" name="intervalDays" min="1" max="365" value="${esc(b.intervalDays||4)}"></div><div class="input-group full"><label class="input-label">Expense category</label><select class="field" name="category">${['Bills','Pigs Feed','Motor','Fuel','Food','Load','Personal','Velora','Other'].map(x=>option(x,x,b.category)).join('')}</select></div></div><p class="small muted">The next due date moves forward only when you record a payment. Overdue scheduled payments stay visible.</p>${b.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-bill" data-id="${esc(b.id)}">Delete bill</button>`:''}${footer()}</form>`)}
 function ideaForm(i){i=i||{title:'',details:'',category:'General',status:'inbox'};modal(i.id?'Edit idea':'Capture an idea',`<form id="entity-form" data-entity="idea" data-id="${esc(i.id||'')}"><div class="input-group"><label class="input-label">Idea title *</label><input class="field" name="title" maxlength="120" required value="${esc(i.title)}" placeholder="e.g. Voice note for Grab trips"></div><div class="form-grid"><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['General','Velora','Grab','Business','Personal','Finance','App feature'].map(x=>option(x,x,i.category)).join('')}</select></div><div class="input-group"><label class="input-label">Status</label><select class="field" name="status">${[['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(x=>option(...x,i.status)).join('')}</select></div><div class="input-group full"><label class="input-label">Describe the idea</label><textarea class="field" name="details" maxlength="4000" placeholder="What is the idea? How can it help you?">${esc(i.details)}</textarea></div></div>${i.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-idea" data-id="${esc(i.id)}">Delete idea</button>`:''}${footer()}</form>`)}
@@ -1873,8 +2207,10 @@ function formSave(form){if(!checkForm(form))return;let before;try{before=JSON.st
  if(movement==='withdraw'&&amount>savingBalance(goal.id))return notify('Withdrawal exceeds saved amount.');
  if(isNaN(parseDate(get('date'))))return notify('Invalid savings date.');
  data.savingsMoves.push({id:id(),goalId:goal.id,type:movement,amount,date:get('date'),note:get('note').slice(0,180),createdAt:now});
-}else if(type==='task'){const prev=data.tasks.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),due:get('due'),priority:get('priority'),project:get('project'),repeat:dreamLink595(prev)?'none':get('repeat'),notes:get('notes'),status:prev?.status||'todo',createdAt:prev?.createdAt||now,editedAt:prev?now:undefined};if(!item.title)return notify('Please enter a task title.');if(prev)Object.assign(prev,item);else data.tasks.push(item);if(filter556&&filter556!==item.project)filter556=""}else if(type==='transaction'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter an amount above zero.');const prev=data.transactions.find(x=>x.id===editId);if(!prev){const date=get('date'),txType=get('type'),category=get('category'),note=get('note'),rounded=Math.round(amount*100)/100;const duplicate=data.transactions.find(x=>x.date===date&&x.type===txType&&Math.round((Number(x.amount)||0)*100)/100===rounded&&String(x.category||'')===category&&String(x.note||'').trim().toLowerCase()===note.trim().toLowerCase());if(duplicate&&!confirm('Possible duplicate money record found: '+txType+' '+money(rounded)+' on '+shortDate(date)+' ('+category+'). Save this record anyway? Choose Cancel to avoid a possible duplicate.'))return;}const item={...prev,id:prev?.id||id(),type:get('type'),amount,date:get('date'),category:get('category'),note:get('note'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.transactions.push(item)}else if(type==='bill'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter a valid bill amount.');const prev=data.bills.find(x=>x.id===editId);const due=get('nextDue'),intervalDays=Number(get('intervalDays'));if(!Number.isFinite(intervalDays)||intervalDays<1||intervalDays>365)return notify('Repeat interval must be 1–365 days.');const item={...prev,id:prev?.id||id(),name:get('name'),amount,nextDue:due,dueDay:prev?.dueDay||Number(due.slice(8)),cycle:get('cycle'),intervalDays,category:get('category'),active:true,createdAt:prev?.createdAt||now};if(prev){if(due!==prev.nextDue)item.dueDay=Number(due.slice(8));Object.assign(prev,item)}else data.bills.push(item)}else if(type==='idea'){const prev=data.ideas.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),details:get('details'),category:get('category'),status:get('status'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.ideas.push(item)}else if(type==='project'){const prev=data.projectItems.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),status:get('status'),due:get('due'),notes:get('notes'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.projectItems.push(item)}else if(type==='strategy'){for(const key of ['vision','focus','next','risk'])data.strategy[key]=get(key)}else if(type==='budget-settings'){const raw=get('planningCash'),n=Number(get('workdaysPerWeek'));if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>100000000))return notify('Enter a valid available budget.');if(!Number.isInteger(n)||n<1||n>7)return notify('Choose workdays from 1 to 7.');data.settings.planningCash=raw===''?null:Number(raw);data.settings.workdaysPerWeek=n}else if(type==='grab-goal'){const v=Number(get('dailyGrabGoal'));if(!Number.isFinite(v)||v<0||v>10000000)return notify('Enter a valid daily target.');data.settings.dailyGrabGoal=v}else if(type==='goal'){data.settings.monthlyGoal=Math.max(0,Number(get('monthlyGoal'))||0)}if(!save()){try{data=JSON.parse(before)}catch(e){console.error('Could not roll back in-memory form changes:',e)}return}close();render();notify('Saved successfully ✓')}
-function advanceTask(s,repeat,repeatDay){const today=localDate();if(!s)s=today;const targetDay=Number(repeatDay||s.slice(8));let next=s;for(let attempts=0;attempts<25000;attempts++){const dt=parseDate(next);if(repeat==='daily')next=shiftDays(next,1);else if(repeat==='weekly')next=shiftDays(next,7);else{const y=dt.getFullYear(),m=dt.getMonth()+1;next=localDate(new Date(y,m,Math.min(targetDay,new Date(y,m+1,0).getDate())))}if(next>today)return next}return shiftDays(today,1)}
+}else if(type==='task'){const prev=data.tasks.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),due:get('due'),priority:get('priority'),project:get('project'),repeat:dreamLink595(prev)?'none':get('repeat'),notes:get('notes'),status:prev?.status||'todo',createdAt:prev?.createdAt||now,editedAt:prev?now:undefined};if(item.repeat!=='none'&&!item.due)return notify('Select a start date to repeat this task.');if(item.due!==prev?.due||item.repeat!==prev?.repeat)delete item.repeatDay;if(get('time613')&&!item.due)return notify('Select a date for the scheduled time.');item.time613=get('time613');item.alert614=Number(get('alert614'));item.list612=fd.has('list612')?get('list612'):prev?.list612||'';item.my610=fd.has('my610')?localDate():'';const prior610=[...(prev?.steps610||[])];item.steps610=get('steps610').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(title=>{const i=prior610.findIndex(s=>s.title===title);return i<0?{title,done:false}:prior610.splice(i,1)[0]});if(!item.title)return notify('Please enter a task title.');if(prev)Object.assign(prev,item);else data.tasks.push(item);if(page==="tasks"&&!prev){query610="";taskFilter=item.my610||item.due===localDate()?"today":item.due?"planned":"open"}if(filter556&&filter556!==item.project)filter556="";if(page==="tasks"&&active612&&item.list612!==active612){active612=item.list612;taskFilter="open";query610=""}}else if(type==='transaction'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter an amount above zero.');const prev=data.transactions.find(x=>x.id===editId);if(!prev){const date=get('date'),txType=get('type'),category=get('category'),note=get('note'),rounded=Math.round(amount*100)/100;const duplicate=data.transactions.find(x=>x.date===date&&x.type===txType&&Math.round((Number(x.amount)||0)*100)/100===rounded&&String(x.category||'')===category&&String(x.note||'').trim().toLowerCase()===note.trim().toLowerCase());if(duplicate&&!confirm('Possible duplicate money record found: '+txType+' '+money(rounded)+' on '+shortDate(date)+' ('+category+'). Save this record anyway? Choose Cancel to avoid a possible duplicate.'))return;}const item={...prev,id:prev?.id||id(),type:get('type'),amount,date:get('date'),category:get('category'),note:get('note'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.transactions.push(item)}else if(type==='bill'){const amount=Number(get('amount'));if(!Number.isFinite(amount)||amount<=0)return notify('Enter a valid bill amount.');const prev=data.bills.find(x=>x.id===editId);const due=get('nextDue'),intervalDays=Number(get('intervalDays'));if(!Number.isFinite(intervalDays)||intervalDays<1||intervalDays>365)return notify('Repeat interval must be 1–365 days.');const item={...prev,id:prev?.id||id(),name:get('name'),amount,nextDue:due,dueDay:prev?.dueDay||Number(due.slice(8)),cycle:get('cycle'),intervalDays,category:get('category'),active:true,createdAt:prev?.createdAt||now};if(prev){if(due!==prev.nextDue)item.dueDay=Number(due.slice(8));Object.assign(prev,item)}else data.bills.push(item)}else if(type==='idea'){const prev=data.ideas.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),details:get('details'),category:get('category'),status:get('status'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.ideas.push(item)}else if(type==='project'){const prev=data.projectItems.find(x=>x.id===editId);const item={...prev,id:prev?.id||id(),title:get('title'),status:get('status'),due:get('due'),notes:get('notes'),createdAt:prev?.createdAt||now};if(prev)Object.assign(prev,item);else data.projectItems.push(item)}else if(type==='strategy'){for(const key of ['vision','focus','next','risk'])data.strategy[key]=get(key)}else if(type==='budget-settings'){const raw=get('planningCash'),n=Number(get('workdaysPerWeek'));if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>100000000))return notify('Enter a valid available budget.');if(!Number.isInteger(n)||n<1||n>7)return notify('Choose workdays from 1 to 7.');data.settings.planningCash=raw===''?null:Number(raw);data.settings.workdaysPerWeek=n}else if(type==='grab-goal'){const v=Number(get('dailyGrabGoal'));if(!Number.isFinite(v)||v<0||v>10000000)return notify('Enter a valid daily target.');data.settings.dailyGrabGoal=v}else if(type==='goal'){data.settings.monthlyGoal=Math.max(0,Number(get('monthlyGoal'))||0)}if(!save()){try{data=JSON.parse(before)}catch(e){console.error('Could not roll back in-memory form changes:',e)}return}close();render();notify('Saved successfully ✓')}
+const repeats615={none:'Does not repeat',daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'};
+function menu615(v){return Object.entries(repeats615).map(([k,label])=>option(k,label,v||'none')).join('')}
+function advanceTask(s,repeat,repeatDay){const today=localDate();if(!s)s=today;const targetDay=Number(repeatDay||s.slice(8));let next=s;for(let attempts=0;attempts<25000;attempts++){const dt=parseDate(next);if(repeat==='daily')next=shiftDays(next,1);else if(repeat==='weekdays'){do{next=shiftDays(next,1)}while([0,6].includes(parseDate(next).getDay()))}else if(repeat==='weekly')next=shiftDays(next,7);else{const y=dt.getFullYear(),m=dt.getMonth()+1;next=localDate(new Date(y,m,Math.min(targetDay,new Date(y,m+1,0).getDate())))}if(next>today)return next}return shiftDays(today,1)}
 function toggleTask(task){
  const before=JSON.stringify(data.tasks);
  if(task.status==='done'){
@@ -1887,10 +2223,10 @@ function toggleTask(task){
  if(!dreamLink595(task)&&task.repeat&&task.repeat!=='none'&&!data.tasks.some(x=>x.id===task.nextOccurrenceId)){
   const repeatDay=task.repeatDay||Number((task.due||localDate()).slice(8));
   const newDue=advanceTask(task.due,task.repeat,repeatDay);
-  const next={...task,id:id(),status:'todo',due:newDue,repeatDay,createdFrom:task.id,nextOccurrenceId:null,completedAt:null,createdAt:new Date().toISOString()};
+  const next={...task,editedAt:undefined,steps610:task.steps610?.map(s=>({...s,done:false})),my610:'',id:id(),status:'todo',due:newDue,repeatDay,createdFrom:task.id,nextOccurrenceId:null,completedAt:null,createdAt:new Date().toISOString()};
   task.nextOccurrenceId=next.id;data.tasks.push(next);
  }
- if(!save()){data.tasks=JSON.parse(before);render();return}render();notify(!dreamLink595(task)&&task.repeat&&task.repeat!=='none'?'Completed! Next recurring task added.':'Task completed ✓')}
+ if(!save()){data.tasks=JSON.parse(before);render();return}render();if(page==='tasks')return undo611(task);notify(!dreamLink595(task)&&task.repeat&&task.repeat!=='none'?'Completed! Next recurring task added.':'Task completed ✓')}
 
 function payBill(b){const amount=Number(b.amount)||0,oldDue=billNextDate(b);if(!confirm(`Record payment of ${money(amount)} for "${b.name}" due ${shortDate(oldDue)}?\n\nThis adds an expense record automatically.`))return;const newDue=nextBillDue(b),payId=id(),txnId=id();data.billPayments.push({id:payId,billId:b.id,billName:b.name,amount,date:localDate(),dueDate:oldDue,newDue,txnId});data.transactions.push({id:txnId,billPaymentId:payId,type:'expense',amount,date:localDate(),category:b.category||'Bills',note:`Payment: ${b.name} (due ${oldDue})`,createdAt:new Date().toISOString()});b.nextDue=newDue;save();render();notify(`Paid ${money(amount)}. Next due ${shortDate(newDue)}.`)}
 function undoBill(p){const b=data.bills.find(x=>x.id===p.billId),later=data.billPayments.some(x=>x.billId===p.billId&&x.date===p.date&&x.id!==p.id&&x.dueDate>=p.newDue);if(!b||b.nextDue!==p.newDue||later)return notify('Only the latest payment of an unchanged bill can be undone.');if(!confirm(`Undo payment of ${money(p.amount)} for ${p.billName}? The linked expense will also be removed.`))return;b.nextDue=p.dueDate;data.billPayments=data.billPayments.filter(x=>x.id!==p.id);data.transactions=data.transactions.filter(x=>x.id!==p.txnId);save();render();notify('Payment undone.');}
@@ -1935,7 +2271,7 @@ document.addEventListener('click',e=>{
  const raw=localStorage.getItem(KEY);if(!raw)return notify('Save a record first.');
  if(writeCheckpoint576(raw,'manual')){render();notify('Local checkpoint created.')}else notify('Checkpoint could not be saved. Export JSON instead.');return}
  if(e.target.closest('[data-restore576]'))return restoreCheckpoint576();
- if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.0.7'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
+ if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.2.1'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
 });
 
 function saveRecovery(reason){try{if(storageIssue)throw Error("Current storage requires repair.");localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:1,createdAt:new Date().toISOString(),reason,data}));return true}catch(e){notify("Local recovery snapshot failed. Export a JSON backup first.");console.error(e);return false}}
@@ -1972,7 +2308,7 @@ function backupStatusPanel(){
 }
 function downloadBackup(){
  if(storageIssue)return downloadDamaged();
- const payload={...data,exportedAt:new Date().toISOString(),release:"6.0.7",recordCounts:snapshotCounts(data)};
+ const payload={...data,exportedAt:new Date().toISOString(),release:"6.2.1",recordCounts:snapshotCounts(data)};
  downloadText("ENAL-OS-backup-"+localDate()+".json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");recordSaveMeta('lastBackupRequestedAt');renderSaveStatus();
  notify("JSON backup download requested. Confirm the file was saved securely.");
 }

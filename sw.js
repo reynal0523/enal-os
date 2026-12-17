@@ -1,5 +1,5 @@
-const CACHE='enal-os-app-shell-v6.0.7-20261216';
-const VERSION='6.0.7';
+const CACHE='enal-os-app-shell-v6.2.1-20261217';
+const VERSION='6.2.1';
 const PREFIX='enal-os-app-shell-';
 const ASSETS=['./index.html','./styles.css','./app.js','./app.js?v='+VERSION,'./styles.css?v='+VERSION,'./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const scope=new URL(self.registration.scope);
@@ -34,3 +34,5 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{const keys=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).reverse();for(const k of keys){const hit=await (await caches.open(k)).match(req);if(hit)return hit}return fetch(req)})())
  }
 });
+
+self.addEventListener('notificationclick',event=>{if(!event.notification.data?.planner614)return;event.notification.close();event.waitUntil((async()=>{const pages=await self.clients.matchAll({type:'window'});const page=pages.find(p=>p.url.startsWith(self.registration.scope));if(page)return page.focus();return self.clients.openWindow(new URL('index.html#tasks',self.registration.scope).href)})())});
