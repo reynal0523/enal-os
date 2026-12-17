@@ -1,4 +1,4 @@
-/* ENAL_RELEASE:6.3.5 */
+/* ENAL_RELEASE:6.4.4 */
 (()=>{
 'use strict';
 const KEY='enal_os_v1_data';
@@ -6,7 +6,7 @@ const RECOVERY_KEY='enal_os_v1_recovery';
 const SAVE_META_KEY='enal_os_v1_save_meta';
 let writeFailed=false;
 let storageIssue=false;
-const NAV=[['dashboard','⌂','Dashboard'],['focus','🎯','Focus Mode'],['tasks','☑','Checklist'],['finance','₱','Finances'],['insights','▤','Insights'],['weekly','◷','Weekly Review'],['savings','◎','Savings'],['ideas','✦','Idea Vault'],['calendar','▦','Calendar'],['journal','📓','Journal'],['life','*','Life & Habits'],['bible','*','Bible Space'],['motivation','🌄','Motivation'],['settings','⚙','Settings']];
+const NAV=[['dashboard','⌂','Dashboard'],['focus','🎯','Focus Mode'],['tasks','☑','Checklist'],['habits','*','Habits'],['finance','₱','Finances'],['insights','▤','Insights'],['weekly','◷','Weekly Review'],['savings','◎','Savings'],['ideas','✦','Idea Vault'],['calendar','▦','Calendar'],['journal','📓','Journal'],['life','*','Life & Habits'],['bible','*','Bible Space'],['motivation','🌄','Motivation'],['settings','⚙','Settings']];
 const $=(s)=>document.querySelector(s);
 const esc=(v='')=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -20,12 +20,12 @@ const longDate=(s)=>{const d=parseDate(s);return isNaN(d)?'':d.toLocaleDateStrin
 const monthKey=(s)=>String(s||'').slice(0,7);
 const blank=()=>({version:1,settings:{name:'Boss',monthlyGoal:0},tasks:[],transactions:[],bills:[],billPayments:[],savingsGoals:[],savingsMoves:[],routines:[],routineChecks:[],ideas:[],projectItems:[],journals:[],motivations:[],strategy:{vision:'Build a reliable, separate Automotive product with verified releases.',focus:'Identify the next verified task and current blockers.',next:'Review local repository, validation evidence, and roadmap before making changes.',risk:'Keep Velora Automotive separate from other business domains; do not expose proprietary workflow internals.'}});
 function normalize(raw){if(!raw||typeof raw!=='object'||raw.version!==1)throw Error('This backup format is not supported.');const out=blank();for(const key of ['tasks','transactions','bills','billPayments','ideas','projectItems']){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error(`Invalid ${key} in backup.`);out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}for(const key of ['journals','motivations','savingsGoals','savingsMoves']){if(raw[key]!==undefined){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error('Invalid '+key+' in backup.');out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}}for(const key of ['routines','routineChecks']){if(raw[key]!==undefined){if(!Array.isArray(raw[key])||raw[key].length>10000)throw Error('Invalid '+key+' in backup.');out[key]=raw[key].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));}}if(raw.settings&&typeof raw.settings==='object')out.settings={...out.settings,...raw.settings};if(raw.strategy&&typeof raw.strategy==='object')out.strategy={...out.strategy,...raw.strategy};return out;}
-let data;try{const stored=localStorage.getItem(KEY);data=stored?normalize(JSON.parse(stored)):blank();}catch(e){data=blank();storageIssue=true;console.error('ENAL OS stored data appears invalid. Existing raw records were NOT overwritten:',e)}
-let page=['dashboard','focus','tasks','finance','insights','weekly','savings','ideas','calendar','journal','life','bible','motivation','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
+let data;try{const stored=localStorage.getItem(KEY);data=stored?normalize(JSON.parse(stored)):blank();}catch(e){data=blank();storageIssue=true;console.error('LOCK IN stored data appears invalid. Existing raw records were NOT overwritten:',e)}
+let page=NAV.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):'dashboard';
 if(storageIssue)page='settings';
 let insightPeriod='month',taskFilter='today',transactionFilter='month',ideaFilter='all',projectFilter='all',calMonth=localDate().slice(0,7),selectedCalDate=localDate(),toastTimer;
 function save(){if(storageIssue){writeFailed=true;renderSaveStatus();notify('Your stored data needs recovery. Open Settings.');return false}try{const next=JSON.stringify(data),previous=localStorage.getItem(KEY);localStorage.setItem(KEY,next);if(previous!==next)autoCheckpoint576(previous);writeFailed=false;recordSaveMeta('lastSavedAt');renderSaveStatus();return true}catch(e){writeFailed=true;renderSaveStatus();notify('Saving failed. Check storage and export a backup.');console.error(e);return false}}
-/* ENAL OS V1.8 — clear locally persisted status; external backup reminder. */
+/* LOCK IN V1.8 — clear locally persisted status; external backup reminder. */
 function readSaveMeta(){try{const raw=JSON.parse(localStorage.getItem(SAVE_META_KEY)||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{}}catch{return {}}}
 function recordSaveMeta(field){try{const meta=readSaveMeta();meta[field]=new Date().toISOString();localStorage.setItem(SAVE_META_KEY,JSON.stringify(meta))}catch(e){console.warn("Save metadata unavailable:",e)}}
 function saveTimeLabel(iso){if(!iso||!Number.isFinite(Date.parse(iso)))return "Unknown";return new Date(iso).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
@@ -75,7 +75,7 @@ function weekBillSummary(){
  return {upcoming,overdue,dueAmount:upcoming.reduce((s,b)=>s+Number(b.amount||0),0),overdueAmount:overdue.reduce((s,b)=>s+Number(b.amount||0),0)};
 }
 function veloraNextActions(){const weights={doing:0,blocked:1,planned:2,done:3};return [...data.projectItems].filter(x=>x.status!=='done').sort((a,b)=>(weights[a.status]??3)-(weights[b.status]??3)||byDate(a.due,b.due)).slice(0,4)}
-/* ENAL OS V1.2: Grab-only daily accounting; keep the V1 storage schema unchanged. */
+/* LOCK IN V1.2: Grab-only daily accounting; keep the V1 storage schema unchanged. */
 function grabDaySummary(day){
  const same=data.transactions.filter(t=>t.date===day);
  const sum=(predicate)=>same.filter(predicate).reduce((total,t)=>total+(Number(t.amount)||0),0);
@@ -115,7 +115,7 @@ function grabFinancePanel(){
 function grabGoalForm(){
  modal('Grab daily net target','<form id="entity-form" data-entity="grab-goal"><div class="input-group"><label class="input-label">Daily net target (PHP)</label><input class="field" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" required value="'+(Number(data.settings.dailyGrabGoal)||0)+'"></div><p class="small muted">This is your goal after logged fuel and Grab operating costs, not guaranteed earnings.</p>'+footer('Save target')+'</form>');
 }
-/* ENAL OS V1.3: 30-day bills planner; spendable funds entered manually. */
+/* LOCK IN V1.3: 30-day bills planner; spendable funds entered manually. */
 function budgetForecast(days=30){
  const today=localDate(),end=shiftDays(today,days-1),upcoming=[],overdue=[];
  for(const bill of orderedBills()){
@@ -168,7 +168,7 @@ function budgetSettingsForm(){
  const days=Math.max(1,Math.min(7,Number(data.settings.workdaysPerWeek)||6));
  modal("Set 30-day budget assumptions",'<form id="entity-form" data-entity="budget-settings"><div class="input-group"><label class="input-label">Available spendable cash for upcoming bills (PHP)</label><input class="field" type="number" name="planningCash" step="0.01" min="0" max="100000000" placeholder="Leave empty if unknown" value="'+cash+'"></div><div class="input-group"><label class="input-label">Planned Grab workdays per week</label><select class="field" name="workdaysPerWeek">'+[1,2,3,4,5,6,7].map(n=>option(n,n+" day(s)",days)).join("")+'</select></div><p class="small muted">This is entered manually, not linked to GCash or a bank, and stays on this device. Leave blank if uncertain.</p>'+footer("Save plan")+'</form>');
 }
-/* ENAL OS V1.4 - manually recorded savings goals, not linked to any bank. */
+/* LOCK IN V1.4 - manually recorded savings goals, not linked to any bank. */
 function savingBalance(key){return Math.round(data.savingsMoves.filter(m=>m.goalId===key).reduce((a,m)=>a+(m.type==="deposit"?Number(m.amount)||0:-(Number(m.amount)||0)),0)*100)/100}
 function savingsMiniPanel(){const g=data.savingsGoals.filter(x=>!x.archived),sum=g.reduce((a,x)=>a+Math.max(0,savingBalance(x.id)),0);return '<section class="card upcoming-strip" id="savings-mini"><div><strong>◎ Savings & emergency fund</strong><p>'+g.length+' active goal(s) · '+money(sum)+' manually saved</p></div><button class="btn btn-small" data-act="nav" data-page="savings">Open savings →</button></section>'}
 function savingsPage(){
@@ -178,11 +178,11 @@ function savingsPage(){
   const moves=data.savingsMoves.filter(m=>m.goalId===g.id).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5).map(m=>'<div class="savings-movement"><span>'+(m.type==="deposit"?"Added":"Withdrawn")+' · '+esc(shortDate(m.date))+(m.note?" · "+esc(m.note):"")+'</span><strong>'+(m.type==="deposit"?"+":"−")+money(m.amount)+'</strong></div>').join("");
   return '<section class="card savings-goal"><div class="flex-between"><div><span class="pill">'+(g.archived?"Archived":"Active")+'</span><h3>'+esc(g.title)+'</h3><p class="small muted">'+(g.deadline?"Target "+esc(shortDate(g.deadline)):"No target date")+(g.notes?" · "+esc(g.notes):"")+'</p></div><button class="btn btn-small" data-act="edit-savings-goal" data-id="'+esc(g.id)+'">Edit</button></div><div class="flex-between"><strong>'+money(val)+'</strong><span class="small muted">of '+money(g.target)+' · '+pct+'%</span></div><div class="meter" style="margin:10px 0"><div style="width:'+pct+'%"></div></div><div class="savings-buttons"><button class="btn btn-primary btn-small" data-act="savings-add" data-id="'+esc(g.id)+'" '+(g.archived?"disabled":"")+'>＋ Add saved</button><button class="btn btn-small" data-act="savings-withdraw" data-id="'+esc(g.id)+'" '+(g.archived||val<=0?"disabled":"")+'>− Withdraw</button><button class="btn btn-small" data-act="savings-archive" data-id="'+esc(g.id)+'">'+(g.archived?"Restore goal":"Archive")+'</button></div><details><summary class="small">Recent entries</summary>'+(moves||'<p class="small muted">No savings entries yet.</p>')+'</details></section>';
  }).join("");
- return '<div class="welcome"><div><h2>Financial Goals & Savings</h2><p>Emergency fund, motorcycle maintenance, and any savings goal you choose.</p></div><button class="btn btn-primary" data-act="savings-new">＋ New goal</button></div><div class="stats-grid">'+stat("◎",active.length,"Active goals")+stat("₱",money(total),"Manually saved","green")+stat("✎",data.savingsMoves.length,"Savings entries")+stat("✓",active.filter(g=>savingBalance(g.id)>=Number(g.target)).length,"Targets reached") +'</div><div class="savings-grid">'+(goals||empty("◎","Create a savings goal. No balance is assumed until you record real money set aside."))+'</div><p class="note warn">Manual tracker only: ENAL OS does not hold money or connect to GCash or a bank. These savings entries do not change your spendable budget or Finance transactions. Avoid recording the same money twice. Export backups regularly.</p>';
+ return '<div class="welcome"><div><h2>Financial Goals & Savings</h2><p>Emergency fund, motorcycle maintenance, and any savings goal you choose.</p></div><button class="btn btn-primary" data-act="savings-new">＋ New goal</button></div><div class="stats-grid">'+stat("◎",active.length,"Active goals")+stat("₱",money(total),"Manually saved","green")+stat("✎",data.savingsMoves.length,"Savings entries")+stat("✓",active.filter(g=>savingBalance(g.id)>=Number(g.target)).length,"Targets reached") +'</div><div class="savings-grid">'+(goals||empty("◎","Create a savings goal. No balance is assumed until you record real money set aside."))+'</div><p class="note warn">Manual tracker only: LOCK IN does not hold money or connect to GCash or a bank. These savings entries do not change your spendable budget or Finance transactions. Avoid recording the same money twice. Export backups regularly.</p>';
 }
 function savingsGoalForm(g){g=g||{title:"",target:"",deadline:"",notes:""};modal(g.id?"Edit savings goal":"New savings goal",'<form id="entity-form" data-entity="savings-goal" data-id="'+esc(g.id||"")+'"><div class="input-group"><label class="input-label">Goal name *</label><input class="field" name="title" maxlength="90" placeholder="e.g. Emergency fund" required value="'+esc(g.title)+'"></div><div class="form-grid"><div class="input-group"><label class="input-label">Target amount (PHP) *</label><input class="field" name="target" type="number" min="0.01" max="100000000" step="0.01" required value="'+esc(g.target)+'"></div><div class="input-group"><label class="input-label">Target date</label><input class="field" name="deadline" type="date" value="'+esc(g.deadline||"")+'"></div><div class="input-group full"><label class="input-label">Notes</label><textarea class="field" name="notes" maxlength="500">'+esc(g.notes||"")+'</textarea></div></div><p class="small muted">Savings start at zero until you record an actual deposit.</p>'+footer("Save goal")+'</form>')}
 function savingsEntryForm(g,type){modal(type==="deposit"?"Log money saved":"Log savings withdrawal",'<form id="entity-form" data-entity="savings-entry" data-id="'+esc(g.id)+'" data-move="'+esc(type)+'"><p class="small muted">Goal: '+esc(g.title)+' · Current recorded savings '+money(savingBalance(g.id))+'</p><div class="input-group"><label class="input-label">Amount (PHP) *</label><input class="field" name="amount" type="number" min="0.01" max="100000000" step="0.01" required></div><div class="input-group"><label class="input-label">Date</label><input class="field" name="date" type="date" required value="'+localDate()+'"></div><div class="input-group"><label class="input-label">Note</label><input class="field" name="note" maxlength="180"></div><p class="small muted">Records only. No real-money transfer will occur.</p>'+footer("Save entry")+'</form>')}
-/* ENAL OS V1.5: local read-only finance reports and safe CSV export. */
+/* LOCK IN V1.5: local read-only finance reports and safe CSV export. */
 function insightWindow(key=insightPeriod){
  const now=localDate();
  if(key==="7d")return {start:shiftDays(now,-6),end:now,label:"Last 7 days"};
@@ -240,21 +240,21 @@ function exportInsightCSV(){
  const p=insightData(),table=[["Date","Type","Category","Amount PHP","Note","Bill payment"]];
  for(const t of [...p.tx].sort((a,b)=>String(a.date).localeCompare(String(b.date))))table.push([t.date,t.type,t.category||"Other",Number(t.amount).toFixed(2),t.note||"",t.billPaymentId?"Yes":"No"]);
  const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="ENAL-OS-Finances-"+insightPeriod+"-"+localDate()+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify("CSV export created. Keep it private.");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="LOCK-IN-Finances-"+insightPeriod+"-"+localDate()+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify("CSV export created. Keep it private.");
 }
 function exportWeeklyMoneyCSV(){
  const end=localDate(),start=shiftDays(end,-6),table=[["Date","All income PHP","All expenses PHP","Overall net PHP","Grab income PHP","Grab fuel PHP","Grab other costs PHP","Grab net PHP"]];
  for(let i=0;i<7;i++){const day=shiftDays(start,i),tx=data.transactions.filter(t=>t&&t.date===day&&(t.type==="income"||t.type==="expense")&&Number.isFinite(Number(t.amount))&&Number(t.amount)>0),totals=financeTotals(tx),grab=grabDaySummary(day);table.push([day,totals.income.toFixed(2),totals.expense.toFixed(2),(totals.income-totals.expense).toFixed(2),grab.gross.toFixed(2),grab.fuel.toFixed(2),grab.other.toFixed(2),grab.net.toFixed(2)]);}
- const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n",blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="ENAL-OS-Weekly-Money-"+start+"-to-"+end+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify("Weekly money CSV downloaded. Keep it private.");
+ const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n",blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="LOCK-IN-Weekly-Money-"+start+"-to-"+end+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify("Weekly money CSV downloaded. Keep it private.");
 }
-function exportDailyAccountsCSV(){const rows=[['Date','Grab app balance PHP','GCash balance PHP','Physical cash PHP','Total on hand PHP','Last updated'],...(Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.grab,x.gcash,x.cash,x.total,x.updatedAt||''])];const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');downloadText('ENAL-OS-daily-on-hand-'+localDate()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');notify('Daily on-hand CSV export requested.');}
+function exportDailyAccountsCSV(){const rows=[['Date','Grab app balance PHP','GCash balance PHP','Physical cash PHP','Total on hand PHP','Last updated'],...(Array.isArray(data.settings.dailyAccountHistory)?data.settings.dailyAccountHistory:[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.grab,x.gcash,x.cash,x.total,x.updatedAt||''])];const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');downloadText('LOCK-IN-daily-on-hand-'+localDate()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');notify('Daily on-hand CSV export requested.');}
 function exportCashHistoryCSV(){
  const history=Array.isArray(data.settings.cashOnHandHistory)?data.settings.cashOnHandHistory.filter(x=>x&&typeof x.date==='string'&&Number.isFinite(Number(x.amount))&&Number(x.amount)>=0):[];
  const table=[["Date","Time","Cash on hand PHP"],...history.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||''))).map(x=>[x.date,x.time||'',Number(x.amount).toFixed(2)])];
- const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n",blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="ENAL-OS-Cash-Checkins-"+localDate()+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify(history.length?"Cash check-in history CSV downloaded. Keep it private.":"Empty cash check-in CSV downloaded. No snapshots have been saved yet.");
+ const csv="\uFEFF"+table.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n",blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="LOCK-IN-Cash-Checkins-"+localDate()+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);notify(history.length?"Cash check-in history CSV downloaded. Keep it private.":"Empty cash check-in CSV downloaded. No snapshots have been saved yet.");
 }
 function insightsMiniPanel(){const p=insightData();return '<section class="card upcoming-strip" id="insights-mini"><div><strong>▤ Money review — this month</strong><p>'+money(financeTotals().income-financeTotals().expense)+' recorded net. Actual available cash may differ.</p></div><button class="btn btn-small" data-act="nav" data-page="insights">Open insights →</button></section>'}
-/* ENAL OS V1.7 — today-first delivery finances without changing data schema. */
+/* LOCK IN V1.7 — today-first delivery finances without changing data schema. */
 function dailyMoneyPanel(){
  const today=localDate();
  const recorded=data.transactions.filter(t=>t&&t.date===today&&(t.type==="income"||t.type==="expense")&&Number.isFinite(Number(t.amount))&&Number(t.amount)>0);
@@ -273,7 +273,7 @@ function dailyMoneyPanel(){
  +'<div class="daily-money-actions"><button class="btn btn-primary" data-act="grab-income">＋ Grab income</button><button class="btn" data-act="grab-fuel">＋ Fuel</button><button class="btn" data-act="grab-cost">＋ Grab cost</button><button class="btn" data-act="new-transaction">＋ Other record</button></div>'
  +'<p class="small muted daily-money-note">'+recorded.length+' total money record(s) today, across all categories. Grab net is not available cash. Generic Fuel counts as Grab fuel; expenses should not be logged twice if already deducted from payouts. No automatic account connection.</p></section>';
 }
-/* ENAL OS V2.0 editable daily routines; local data only. */
+/* LOCK IN V2.0 editable daily routines; local data only. */
 function days558(r){return Array.isArray(r.days558)&&r.days558.length?r.days558:[1,2,3,4,5,6,0]}
 function choices558(r){
  const labels=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -322,7 +322,7 @@ function habits558(){
  const edit=r=>`<button class="btn btn-small" data-act="routine-edit" data-id="${esc(r.id)}">Edit</button>`;
  const row=r=>`<div class="habit558"><button class="btn" data-act="routine-toggle" data-id="${esc(r.id)}" aria-pressed="${doneIds.has(r.id)}" aria-label="Check off ${esc(r.title)}">${doneIds.has(r.id)?'&#10003;':'&#9675;'}</button><div><b>${esc(r.title)}</b><small>${r.time?esc(r.time)+' &middot; ':''}${esc(label(r))}</small>${markup559(stats.get(r))}</div>${edit(r)}</div>`;
  const history=data.routines.map(r=>`<div class="history558"><b>${esc(r.title)}</b><div>${week.map(date=>{const state=stats.get(r).flags[date]||'Off';return `<span title="${date} ${state}" aria-label="${date} ${state}" class="${state==='Done'?'yes558':state==='Missed'?'miss559':''}">${dow(parseDate(date).getDay())}<br>${{Done:'&#10003;',Missed:'&times;',Pending:'...',Off:'&ndash;'}[state]}</span>`}).join('')}</div></div>`).join('');
- return `<section class="card habits558" data-day558="${day}"><div class="flex-between"><div><span class="eyebrow">DAILY ROUTINES</span><h3>${list.length?done+' of '+list.length+' done today':'Habits'}</h3></div><button class="btn btn-small" data-act="routine-new">+ Routine</button></div>
+ return `<section class="card habits558" data-day558="${day}"><div class="flex-between"><div><span class="eyebrow">DAILY ROUTINES</span><h3>${list.length?done+' of '+list.length+' done today':'Habits'}</h3></div><button class="btn btn-small" data-act="routine-new">+ Habit</button></div>
  ${list.length?list.map(row).join(''):`<small>${other.length?'No routines scheduled today.':'Choose days and a time for your first habit.'}</small>`}
  ${other.length?`<details><summary>Other days &amp; paused (${other.length})</summary>${other.map(r=>`<div class="habit558"><div>${esc(r.title)}<small>${r.active===false?'Paused':days558(r).map(dow).join(' ')}</small>${markup559(stats.get(r))}</div>${edit(r)}</div>`).join('')}</details>`:''}
  ${history?`<details><summary>Last 7 days</summary><small>Streaks count consecutive scheduled days. The percentage covers the last 7 days. Today counts once checked. Rest and paused days are skipped.<br>&#10003; Done &middot; &times; Missed &middot; ... Pending &middot; &ndash; Off or before start${[...stats.values()].some(s=>s.estimated)?'<br>* Earlier schedules are estimated from the first available settings.':''}</small>${history}</details>`:''}</section>`
@@ -476,7 +476,7 @@ function futurePanel605(){
  const x=futureSelf605(),letters=futureLetters605(),lines=v=>v.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
  const block=(label,value,empty)=>`<div class="future-block605"><small>${label}</small>${value?`<ul>${lines(value).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:`<p class="small muted">${empty}</p>`}</div>`;
  return `<section id="future605" class="card card-pad future605"><div class="flex-between"><div><span class="eyebrow">FUTURE SELF</span><h3>Who am I becoming?</h3></div><button class="btn btn-small" data-future-edit605>${x.identity||x.principles||x.commitments?'Edit identity':'Define myself'}</button></div><div class="future-identity605"><small>MY IDENTITY STATEMENT</small><h4>${esc(x.identity||'Describe the person you choose to become.')}</h4></div>${block('My principles',x.principles,'What values guide your decisions?')}${block('My commitments',x.commitments,'Choose realistic actions and boundaries, including rest.')}`
- +`<p class="small muted">These are your own intentions, not a score or automatic checklist.</p><div class="flex-between"><h4>Letters to my future self</h4><button class="btn btn-primary btn-small" data-future-letter605="" ${letters.length>=24?'disabled':''}>+ Letter</button></div><p class="small muted">${letters.length}/24 private letters. A revisit date is optional; letters remain readable anytime and do not create notifications.</p><div class="future-letters605">${letters.length?letters.map(l=>`<article><div class="flex-between"><b>${esc(l.title||'Dear future me')}</b><small>${Number.isFinite(Date.parse(l.createdAt))?esc(shortDate(localDate(new Date(l.createdAt)))):''}</small></div>${l.revisit?`<small>Revisit: ${esc(shortDate(l.revisit))}${l.revisit<=localDate()?' · Ready to revisit':''}</small>`:''}<details><summary>Read letter</summary><p>${esc(l.body)}</p></details><div class="life-actions581"><button class="btn btn-small" data-future-letter605="${esc(l.id)}">Edit</button><button class="btn btn-small btn-danger" data-future-delete605="${esc(l.id)}">Delete</button></div></article>`).join(''):'<p class="small muted">Write a letter about what matters, what you hope to learn, and what you want to remember.</p>'}</div><p class="small muted">Stored on this device, included in your JSON backup. Not encrypted by ENAL OS.</p></section>`
+ +`<p class="small muted">These are your own intentions, not a score or automatic checklist.</p><div class="flex-between"><h4>Letters to my future self</h4><button class="btn btn-primary btn-small" data-future-letter605="" ${letters.length>=24?'disabled':''}>+ Letter</button></div><p class="small muted">${letters.length}/24 private letters. A revisit date is optional; letters remain readable anytime and do not create notifications.</p><div class="future-letters605">${letters.length?letters.map(l=>`<article><div class="flex-between"><b>${esc(l.title||'Dear future me')}</b><small>${Number.isFinite(Date.parse(l.createdAt))?esc(shortDate(localDate(new Date(l.createdAt)))):''}</small></div>${l.revisit?`<small>Revisit: ${esc(shortDate(l.revisit))}${l.revisit<=localDate()?' · Ready to revisit':''}</small>`:''}<details><summary>Read letter</summary><p>${esc(l.body)}</p></details><div class="life-actions581"><button class="btn btn-small" data-future-letter605="${esc(l.id)}">Edit</button><button class="btn btn-small btn-danger" data-future-delete605="${esc(l.id)}">Delete</button></div></article>`).join(''):'<p class="small muted">Write a letter about what matters, what you hope to learn, and what you want to remember.</p>'}</div><p class="small muted">Stored on this device, included in your JSON backup. Not encrypted by LOCK IN.</p></section>`
 }
 function editFuture605(){
  const x=futureSelf605(),d=document.createElement('dialog');d.className='va-modal life-dialog581 future-editor605';d.setAttribute('aria-label','Future self identity');
@@ -552,7 +552,7 @@ function routineToggle(rid){
  if(!save()){if(previous)data.routineChecks.push(previous);else data.routineChecks=data.routineChecks.filter(x=>!(x.routineId===rid&&x.date===day));return}
  render();
 }
-/* ENAL OS V2.1 — weekly read-only review */
+/* LOCK IN V2.1 — weekly read-only review */
 function weeklySummary(){
  const end=localDate(),start=shiftDays(end,-6);
  const logs=new Set(data.routineChecks.filter(x=>typeof x.date==="string"&&x.date>=start&&x.date<=end).map(x=>x.date+"|"+x.routineId));
@@ -889,7 +889,7 @@ function projectProgress(){const all=data.projectItems.length,done=data.projectI
 function cleanText(s){return esc(s).replace(/\n/g,'<br>')}
 function setPage(p){if(!NAV.some(([key])=>key===p))return;page=p;location.hash=p;render();window.scrollTo({top:0,behavior:'instant'});}
 function mainSections(){
- return [['dashboard','Home'],['tasks','Planner','focus','calendar'],['finance','Finance','savings','insights'],['weekly','Weekly Review'],['journal','Personal','life','bible','ideas','motivation'],['settings','Settings']]
+ return [['dashboard','Home'],['tasks','Planner','focus','calendar'],['habits','Habits'],['finance','Finance','savings','insights'],['weekly','Weekly Review'],['journal','Personal','life','bible','ideas','motivation'],['settings','Settings']]
 }
 function sectionOf(key){return mainSections().find(([id,label,...others])=>id===key||others.includes(key))||[key,key]}
 function sectionLinks(inPlanner=false){if(page==="tasks"&&!inPlanner)return "";
@@ -900,37 +900,103 @@ function sectionLinks(inPlanner=false){if(page==="tasks"&&!inPlanner)return "";
 function renderNav(){
  const current=sectionOf(page)[0];
  const buttons=(list,desktop)=>list.map(([key,label])=>{
- const active=key==='more'?['journal','settings'].includes(current):current===key;
+ const active=key==='more'?['journal','settings','weekly'].includes(current):current===key;
  const icon=navIcon572(key);
  return `<button type="button" class="${desktop?'nav-link':'mobile-nav-item'} ${active?'active':''}" data-act="${key==='more'?'more':'nav'}" ${key==='more'?'':`data-page="${key}"`} ${active?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`
  }).join('');
- $('#side-nav').innerHTML=buttons(mainSections(),true);$('#more-button').innerHTML=navIcon572('more');
- $('#bottom-nav').innerHTML=buttons([['dashboard','Home'],['tasks','Planner'],['finance','Money'],['weekly','Weekly'],['more','More']],false)
+ $('#side-nav').innerHTML=buttons(mainSections(),true);$('#more-button').innerHTML=navIcon572('more');$('#more-button').setAttribute('aria-label','More sections');
+ $('#bottom-nav').innerHTML=buttons([['dashboard','Home'],['tasks','Planner'],['habits','Habits'],['finance','Money'],['more','More']],false)
 }
 function navIcon572(key){
- const paths={"dashboard":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","tasks":"<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"3\"/><path d=\"m8 9 1.5 1.5L12 8m2 2h2m-8 6 1.5 1.5L12 15m2 2h2\"/>","finance":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M3 9h18m-6 4h6v4h-6a2 2 0 0 1 0-4Z\"/>","weekly":"<path d=\"M4 20h16M6 16v-5m6 5V5m6 11V8\"/>","more":"<circle cx=\"5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"19\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/>","focus":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2\"/>","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 3v4m10-4v4M3 10h18m-13 4h3m2 0h3m-8 3h3\"/>","journal":"<path d=\"M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zm0 15h14M9 7h6m-6 4h6\"/>","ideas":"<path d=\"M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7\"/>","motivation":"<path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9Z\"/>","settings":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M10 3h4l.7 3 2 .9 2.7-1.5 2 3.4-2 2.4v2l2 2.4-2 3.4-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2-3.4 2-2.4v-2l-2-2.4 2-3.4 2.7 1.5 2-.9z\"/>","savings":"<path d=\"M4 11a8 8 0 0 1 15-3l2 1v5h-3l-1 4h-3v-2H9v2H6l-1-5H3v-2Z\"/><path d=\"M9 7h5m3 3h.01\"/>","insights":"<path d=\"m4 17 5-6 4 3 7-9m-5 0h5v5M4 21h16\"/>"};
+ const paths={life:'<path d="M12 21 3 12a5 5 0 0 1 9-6 5 5 0 0 1 9 6Z"/><path d="M6 12h3l2-3 2 6 2-3h3"/>',bible:'<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M5 17h15M12 6v8m-3-5h6"/>',habits:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',"dashboard":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","tasks":"<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"3\"/><path d=\"m8 9 1.5 1.5L12 8m2 2h2m-8 6 1.5 1.5L12 15m2 2h2\"/>","finance":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M3 9h18m-6 4h6v4h-6a2 2 0 0 1 0-4Z\"/>","weekly":"<path d=\"M4 20h16M6 16v-5m6 5V5m6 11V8\"/>","more":"<circle cx=\"5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"19\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/>","focus":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2\"/>","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 3v4m10-4v4M3 10h18m-13 4h3m2 0h3m-8 3h3\"/>","journal":"<path d=\"M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zm0 15h14M9 7h6m-6 4h6\"/>","ideas":"<path d=\"M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7\"/>","motivation":"<path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9Z\"/>","settings":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M10 3h4l.7 3 2 .9 2.7-1.5 2 3.4-2 2.4v2l2 2.4-2 3.4-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2-3.4 2-2.4v-2l-2-2.4 2-3.4 2.7 1.5 2-.9z\"/>","savings":"<path d=\"M4 11a8 8 0 0 1 15-3l2 1v5h-3l-1 4h-3v-2H9v2H6l-1-5H3v-2Z\"/><path d=\"M9 7h5m3 3h.01\"/>","insights":"<path d=\"m4 17 5-6 4 3 7-9m-5 0h5v5M4 21h16\"/>"};
  return '<svg class="nav-svg572" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[key]||paths.more)+'</svg>'
 }
 function moreMenu(){
- const groups=[['Planner',['focus','calendar']],['Money',['savings','insights']],['Personal',['life','bible','journal','ideas','motivation']],['System',['settings']]];
- modal('All sections',`<div class="menu572">${groups.map(([title,keys])=>`<section><h3>${title}</h3><div>${keys.map(key=>{const name=NAV.find(x=>x[0]===key)[2];return `<button type="button" class="menu-row572" data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':''}>${navIcon572(key)}<span>${esc(name)}</span><span aria-hidden="true" class="chevron572">&#8250;</span></button>`}).join('')}</div></section>`).join('')}</div>`)
+ const groups=[['Plan & review',['focus','calendar','weekly','insights']],['Personal',['journal','ideas','motivation','bible']],['Tools',['life','savings','settings']]];
+ modal('More',`<div class="menu572 menu644">${groups.map(([title,keys])=>`<section><h3>${title}</h3><div>${keys.map(key=>{const name=key==='motivation'?'Vision Board':NAV.find(x=>x[0]===key)[2];return `<button type="button" class="menu-row572" data-act="nav" data-page="${key}" ${page===key?'aria-current="page"':''}>${navIcon572(key)}<span>${esc(name)}</span><span aria-hidden="true" class="chevron572">&#8250;</span></button>`}).join('')}</div></section>`).join('')}</div>`)
 }
 
-function render(){stopGlobe591();applyAppearance573();renderNav();$('#page-title').textContent=NAV.find(x=>x[0]===page)[2];$('#today-date').textContent=longDate(localDate());$('#page').innerHTML=sectionLinks()+({dashboard:dashboardPage,focus:focusPage,tasks:tasksPage,finance:financePage,insights:insightsPage,weekly:weeklyPage,savings:savingsPage,ideas:ideasPage,velora:veloraPage,calendar:calendarPage,journal:journalPage,life:lifePage581,bible:biblePage586,motivation:motivationPage,settings:settingsPage})[page]();renderSaveStatus();syncTimer575();if(page==="motivation")bindGlobe590();if(page==="settings")inspectHealth577();}
+let photo637='',next637=0,timer637;
+function move639(direction){
+ const pics=visibleSlides585(),i=pics.findIndex(x=>x.id===photo637);
+ if(pics.length<2||i<0)return;
+ photo637=pics[(i+direction+pics.length)%pics.length].id;
+ next637=Date.now()+60000;landscape637()
+}
+let drag639=null,block639=false;
+document.addEventListener('pointerdown',e=>{
+ block639=false;drag639=null;
+ const frame=e.target.closest('#land637 .frame637');
+ if(!frame||!e.isPrimary||e.button!==0)return;
+ drag639={id:e.pointerId,x:e.clientX,y:e.clientY,frame,start:performance.now()};
+ if(e.pointerType==='mouse')frame.setPointerCapture(e.pointerId)
+});
+document.addEventListener('pointercancel',()=>{drag639=null});
+document.addEventListener('pointerup',e=>{
+ const g=drag639;if(!g||e.pointerId!==g.id)return;
+ drag639=null;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ block639=Math.abs(dx)>12||Math.abs(dy)>12;
+ if(!block639&&e.pointerType==='touch'&&performance.now()-g.start<550&&g.frame.isConnected){block639=true;g.frame.click();return}
+ if(Math.abs(dx)>=48&&Math.abs(dx)>1.6*Math.abs(dy))move639(dx<0?1:-1)
+});
+window.addEventListener('click',e=>{
+ if(block639&&e.detail&&e.target.closest('#land637 .frame637')){
+ block639=false;e.preventDefault();e.stopImmediatePropagation()
+ }
+},true);
+document.addEventListener('keydown',e=>{
+ if(!e.target.closest('#land637 .frame637')||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();move639(e.key==='ArrowRight'?1:-1)
+});
+function landscape637(){
+ const host=document.getElementById('land637');if(!host)return;
+ clearTimeout(timer637);
+ const pics=visibleSlides585(),now=Date.now();
+ if(!pics.length){
+ photo637='';next637=0;host.hidden=page==='motivation';
+ host.innerHTML='<button class="empty637" data-act="nav" data-page="motivation">'+(data.motivations.length?'Choose a Vision Board photo':'+ Add a landscape photo')+'</button>';return
+ }
+ let i=pics.findIndex(x=>x.id===photo637);
+ if(i<0){i=0;next637=now+60000}
+ if(now>=next637){const n=1+Math.floor((now-next637)/60000);i=(i+n)%pics.length;next637+=n*60000}
+ const pic=pics[i];photo637=pic.id;host.hidden=false;
+ let img=host.querySelector('img');
+ if(!img){
+ host.innerHTML='<button type="button" class="frame637" data-act="nav" data-page="motivation" aria-label="Open Vision Board"><img draggable="false" alt="" decoding="async"></button>';
+ img=host.querySelector('img')
+ }
+ if(img.getAttribute('src')!==pic.image)img.src=pic.image;
+ const frame=img.parentElement;
+ if(page==='motivation'){frame.removeAttribute('data-act');frame.dataset.slideEdit585=pic.id;frame.setAttribute('aria-label','Edit current banner photo')}
+ else{delete frame.dataset.slideEdit585;frame.dataset.act='nav';frame.setAttribute('aria-label','Open Vision Board')}
+ img.style.objectPosition=position638(pic);img.alt=pic.slideTitle585||pic.caption||'Vision Board photo';
+ if(pics.length>1&&!document.hidden)timer637=setTimeout(landscape637,Math.max(1,next637-Date.now()))
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer637);else if(document.getElementById('land637')?.childElementCount)landscape637()});
+function render(){stopGlobe591();landscape637();applyAppearance573();renderNav();$('#page-title').textContent=NAV.find(x=>x[0]===page)[2];$('#today-date').textContent=longDate(localDate());$('#page').innerHTML=sectionLinks()+({dashboard:dashboardPage,focus:focusPage,tasks:tasksPage,habits:habitsPage640,finance:financePage,insights:insightsPage,weekly:weeklyPage,savings:savingsPage,ideas:ideasPage,velora:veloraPage,calendar:calendarPage,journal:journalPage,life:lifePage581,bible:biblePage586,motivation:motivationPage,settings:settingsPage})[page]();renderSaveStatus();syncTimer575();if(page==="motivation")bindGlobe590();if(page==="settings")inspectHealth577();}
 const stat=(icon,value,label,tone='')=>`<article class="card stat ${tone}"><div class="stat-icon">${icon}</div><div class="value">${value}</div><div class="label">${label}</div></article>`;
 const empty=(icon,msg)=>`<div class="empty"><span class="empty-emoji">${icon}</span>${msg}</div>`;
 function taskRow(t){const link=dreamLink595(t);return `<div class="row-item"><input aria-label="Complete ${esc(t.title)}" class="check" type="checkbox" data-act="toggle-task" data-id="${esc(t.id)}" ${t.status==='done'?'checked':''}><div class="main-info"><div class="item-title ${t.status==='done'?'completed':''}">${esc(t.title)}</div><div class="item-sub">${link?`<span class="task-dream595">Dream: ${esc(link.g.title)}</span>`:''}${esc(catLabel556(t.project))} ${t.repeat&&t.repeat!=='none'?' • ↻ '+esc(t.repeat):''}${t.notes?' • '+esc(t.notes.slice(0,66)):''}</div></div><div class="item-actions">${t.status==='done'?'<span class="pill done">Done</span>':dueTag(t.due)}${t.status!=='done'&&t.priority==='high'?'<span class="pill high">High</span>':''}${quickDate562(t)}<button class="btn btn-small" data-act="edit-task" data-id="${esc(t.id)}" aria-label="Edit task">✎</button></div></div>`}
 function billRow(b,compact=false){const due=billNextDate(b);return `<div class="row-item"><div class="stat-icon" style="font-size:20px;flex-shrink:0">▣</div><div class="main-info"><div class="item-title">${esc(b.name)}</div><div class="item-sub">${esc(b.cycle==='monthly'?'Monthly':b.cycle==='weekly'?'Every week':`Every ${b.intervalDays} days`)} • ${money(b.amount)} • Due ${esc(shortDate(due))}</div></div><div class="item-actions">${dueTag(due)}${compact?'':`<button class="btn btn-small btn-primary" data-act="pay-bill" data-id="${esc(b.id)}">Pay</button><button class="btn btn-small" data-act="edit-bill" data-id="${esc(b.id)}">✎</button>`}</div></div>`}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-late643],.meters643 [data-page="tasks"]')){
+ taskFilter=e.target.closest('[data-late643]')?'overdue':'today';active612='';filter556='';query610='';focus616=false;
+ if(taskFilter==='overdue')setPage('tasks')
+ }
+},true);
 function dashboard570(){
  const s=focusState565(),g=goalState569(),r=routineToday(),t=taskProgress(),done=s.priorities.filter(x=>x.status==='done').length,active=g.rows.filter(x=>x.target>0),met=active.filter(x=>x.done>=x.target).length;
  const todayMinutes=focusHistory568().filter(x=>x.date===s.day).reduce((n,x)=>n+x.minutes,0);
  const overdue=s.due.filter(x=>x.due<s.day).length;
- const metric=(label,value,hint)=>`<div><small>${label}</small><strong>${value}</strong><span>${hint}</span></div>`;
- return `<section class="card overview570" id="overview570" data-day570="${s.day}"><div class="flex-between"><div><span class="eyebrow">TODAY / ${esc(shortDate(s.day))}</span><h3>Productivity overview</h3></div><button class="btn btn-small" data-act="nav" data-page="tasks">Plan day</button></div>
- <div class="metrics570">${metric('Top priorities',done+'/'+s.priorities.length,s.priorities.length?'Selected tasks':'Choose your priorities')}${metric('Tasks due today',t.done+'/'+t.total,overdue+' overdue')}${metric('Habits',r.done+'/'+r.list.length,'Today')}${metric('Focus sessions',goalDuration569(todayMinutes),'Recorded today')}</div>
+ const pins=new Set(s.priorities.map(x=>x.id)),today=data.tasks.filter(x=>x.due===s.day||x.my610===s.day||pins.has(x.id)),checked=today.filter(x=>x.status==='done').length;
+ const tile=(label,n,total,key)=>'<button type="button" data-act="nav" data-page="'+key+'"><span>'+label+'</span><strong>'+n+'<small> / '+total+'</small></strong><progress aria-label="'+label+'" max="'+(total||1)+'" value="'+n+'"></progress></button>';
+ return `<section class="card overview570" id="overview570" data-day570="${s.day}"><div class="head643"><span class="eyebrow">TODAY &middot; ${esc(shortDate(s.day))}</span>${overdue?'<button class="btn btn-small" data-late643>'+overdue+' overdue</button>':''}</div>
+ <div class="meters643">${tile('My Day',checked,today.length,'tasks')}${tile('Habits',r.done,r.list.length,'habits')}<button type="button" data-act="nav" data-page="focus"><span>Focus</span><strong>${goalDuration569(todayMinutes)}</strong><small>Open timer &#8599;</small></button></div>
+ <details class="week643"><summary>Next task &amp; weekly goals</summary>
  <div class="overview-grid570"><div class="next570"><span class="eyebrow">NEXT FOCUS</span><h4>${s.main?esc(s.main.title):'No immediate task'}</h4><p class="small muted">${s.main?esc(catLabel556(s.main.project)):'Choose a task when ready.'}</p><button class="btn btn-primary" data-act="nav" data-page="focus">Open focus mode</button></div>
  <div class="week570"><div class="flex-between"><span class="eyebrow">WEEKLY GOALS</span><small>${active.length?met+'/'+active.length+' reached':'Optional'}</small></div>${g.rows.map(x=>`<div class="goal-mini570" data-mini570="${x.key}"><div><span>${esc(x.label)}</span><b>${goalDuration569(x.done)}${x.target?' / '+goalDuration569(x.target):''}</b></div>${x.target?`<progress max="${x.target}" value="${Math.min(x.done,x.target)}" aria-label="${esc(x.label)} goal progress"></progress>`:'<small>No target set</small>'}</div>`).join('')}<button class="btn btn-small" data-act="nav" data-page="weekly">Weekly review</button></div></div>
- <p class="small muted">Focus totals use confirmed timer sessions, not verified work hours. Goals follow Monday to Sunday.</p></section>`
+ <p class="small muted">Focus totals use confirmed timer sessions, not verified work hours. Goals follow Monday to Sunday.</p></details></section>`
 }
 
 function goalMinutes569(){
@@ -1164,15 +1230,15 @@ function endDayStats563(){
  const day=localDate(),due=data.tasks.filter(t=>t.due===day),done=due.filter(t=>t.status==='done');
  const unfinished=data.tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day);
  const completed=data.tasks.filter(t=>t.status==='done'&&t.completedAt&&Number.isFinite(Date.parse(t.completedAt))&&localDate(new Date(t.completedAt))===day);
- const habits=routineToday(),plan=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
+ const plan=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
  const review=dailyReviewRecords().find(r=>r.date===day);
- return {day,due,done,unfinished,completed,habits,plan,review}
+ return {day,due,done,unfinished,completed,plan,review}
 }
 function endDay563(){
  const s=endDayStats563(),late=s.unfinished.filter(t=>t.due<s.day).length,eligible=s.unfinished.filter(t=>!t.repeat||t.repeat==='none').length;
  const tomorrow=shiftDays(s.day,1),next=data.tasks.filter(t=>t.status!=='done'&&t.due===tomorrow).length;
  return `<section class="card close563" id="close563" data-day563="${s.day}"><div class="flex-between"><div><span class="eyebrow">WRAP UP / ${esc(shortDate(s.day))}</span><h3>End-of-day review</h3></div><span class="pill ${s.review?'done':''}">${s.review?'Reflection saved':'Reflection pending'}</span></div>
- <div class="metrics563"><div><b>${s.completed.length}</b><small>Tasks checked off today</small></div><div><b>${s.done.length}/${s.due.length}</b><small>Today's due tasks done</small></div><div><b>${s.habits.done}/${s.habits.list.length}</b><small>Habits done</small></div><div><b>${s.plan.filter(x=>x.done).length}/${s.plan.length}</b><small>Daily Plan done</small></div></div>
+ <div class="metrics563"><div><b>${s.completed.length}</b><small>Tasks checked off today</small></div><div><b>${s.done.length}/${s.due.length}</b><small>Today's due tasks done</small></div><div><b>${s.plan.filter(x=>x.done).length}/${s.plan.length}</b><small>Daily Plan done</small></div></div>
  <p><strong>${s.unfinished.length} unfinished</strong> &middot; ${late} overdue &middot; ${next} open tomorrow</p>
  <div class="actions563"><button class="btn" data-carry563 ${eligible?'':'disabled'}>Review unfinished tasks${eligible?' ('+eligible+')':''}</button><button class="btn btn-primary" data-act="daily-review-edit">${s.review?'Edit reflection':'Write reflection'}</button></div>
  ${s.unfinished.length>eligible?'<p class="small muted">Repeating tasks stay on their existing schedule. Use the full edit form for those.</p>':''}
@@ -1203,7 +1269,7 @@ function carry563(){
 document.addEventListener('click',e=>{if(e.target.closest('[data-carry563]'))carry563()});
 
 function morning564(){
- const day=localDate(),priorities=chosen557(),habits=routineToday(),timed=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
+ const day=localDate(),priorities=chosen557(),timed=Array.isArray(data.settings.missionDays?.[day])?data.settings.missionDays[day]:[];
  const open=data.tasks.filter(t=>t.status!=='done'),due=open.filter(t=>t.due===day),late=open.filter(t=>t.due&&t.due<day);
  const previous=dailyReviewRecords().find(r=>r.date===shiftDays(day,-1));
  const ready=data.settings.morning564===day;
@@ -1215,13 +1281,13 @@ function morning564(){
  <div class="categories564">${cats556.map(([key,label])=>`<span>${esc(label)} <b>${due.filter(t=>(t.project||'personal')===key).length}</b></span>`).join('')}</div>
  ${step('2','Choose your priorities',priorities.length?priorities.filter(t=>t.status==='done').length+' of '+priorities.length+' done':'Choose up to 3 tasks','data-pick557',priorities.length?'Change':'Choose')}
  ${step('3','Plan your schedule',timed.length?timed.filter(t=>t.done).length+' of '+timed.length+' scheduled items done':'No timed plan yet','data-plan','Daily plan')}
- ${step('4','Start your routines',habits.list.length?habits.done+' of '+habits.list.length+' habits done':'No routines scheduled today','data-habits564','Habits')}
+
  <div class="morning-bottom564"><button class="btn ${ready?'':'btn-primary'}" data-ready564>${ready?'Undo review':'Mark plan reviewed'}</button><small>This marks planning only. It never completes tasks or changes deadlines.</small></div></section>`
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-review564],[data-habits564],[data-ready564]');if(!b)return;
+ const b=e.target.closest('[data-review564],[data-ready564]');if(!b)return;
  if('review564'in b.dataset){active612='';filter556='';taskFilter='attention';render();document.getElementById('task-results')?.scrollIntoView({block:'start',behavior:'instant'});return}
- if('habits564'in b.dataset){document.querySelector('#todo555 .habits558')?.scrollIntoView({block:'start',behavior:'instant'});return}
+
  const day=localDate(),old=data.settings.morning564;
  if(old===day)delete data.settings.morning564;else data.settings.morning564=day;
  if(!save()){if(old===undefined)delete data.settings.morning564;else data.settings.morning564=old;return}
@@ -1582,6 +1648,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel627?.()});
 window.addEventListener('pagehide',()=>cancel627?.());
+function habitsPage640(){return `<div class="habitpage640"><div class="welcome"><h2>Habits</h2></div>${habits558()}<details class="history640"><summary>Habit calendar</summary>${habitHeat583()}</details><details class="history640"><summary>Habit ideas</summary> <section class="card card-pad"><h3>Build your habits</h3><p class="small muted">Choose a suggestion or create your own. Set the days and time that fit your real schedule.</p><div class="life-templates581">${habitTemplates581.map(([title,cat,time],i)=>`<button class="btn" data-habit581="${i}">+ ${esc(title)}</button>`).join('')}</div><button class="btn btn-primary" data-act="routine-new">+ Create custom habit</button></section></details></div>`}
 function tasksPage(){
  restore623();
  if(active612&&!selected612())active612='';
@@ -1605,7 +1672,7 @@ function tasksPage(){
  ${voice627()}<div id="preview613" aria-live="polite">${preview613(draft555.title,when,draft555.off613)}</div><details><summary>Options</summary><div class="options610"><select name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||'personal')}</select><select name="when" aria-label="Due date">${[['0','Today'],['1','Tomorrow'],['','No deadline']].map(x=>option(...x,when)).join('')}</select><select name="repeat" aria-label="Repeat task">${menu615(draft555.repeat)}</select><label><input type="checkbox" name="priority" ${draft555.high||(!draft555.title&&taskFilter==='important')?'checked':''}> Important</label></div></details></form>
  ${panel624()}<details class="filters618" ${active612||query610||filter556?"open":""}><summary>Search &amp; lists${filter556?" &middot; "+esc(catLabel556(filter556)):""}${active612?" &middot; "+esc(selected612().name):""}</summary>${menu612()}<div class="find610"><select id="cat556" aria-label="Filter category"><option value="">All categories</option>${catMenu556(filter556)}</select><input type="search" id="search610" aria-label="Search all task lists" placeholder="Search tasks" value="${esc(query610)}"></div><label class="sort619">Sort by<select class="field" id="sort619">${option("smart","Smart",sort619)}${option("date","Due date",sort619)}</select></label></details>
  <div id="task-results">${list610()}</div>
- ${review621()}<details class="tools610" ${tools610?'open':''}><summary>Planning tools</summary>${sectionLinks(true)}${panel557()}${schedule}${habits558()}${morning564()}${tomorrow562()}${endDay563()}</details></div>`
+ ${review621()}<details class="tools610" ${tools610?'open':''}><summary>Planning tools</summary>${sectionLinks(true)}${panel557()}${schedule}${morning564()}${tomorrow562()}${endDay563()}</details></div>`
 }
 function wire555(){
  document.addEventListener('change',e=>{if(e.target.id==='cat556'){filter556=e.target.value;if(!draft555.title)draft555.project=filter556||'personal';render()}});
@@ -1650,10 +1717,10 @@ function export614(form){
  const escape=s=>String(s).replace(/\\/g,'\\\\').replace(/[\r\n]+/g,'\\n').replace(/[;,]/g,'\\$&');
  function fold(s){let line='',n=0;for(const ch of s){const size=new TextEncoder().encode(ch).length;if(n+size>73){line+='\r\n ';n=1}line+=ch;n+=size}return line}
  const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ENAL OS//Planner//EN','BEGIN:VEVENT','UID:'+encodeURIComponent(form.dataset.id)+'@enal-os.local','DTSTAMP:'+stamp,'DTSTART:'+date.replaceAll('-','')+'T'+time.replaceAll(':','')+'00','DURATION:PT15M','SUMMARY:'+escape(title)];
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LOCK IN//Planner//EN','BEGIN:VEVENT','UID:'+encodeURIComponent(form.dataset.id)+'@enal-os.local','DTSTAMP:'+stamp,'DTSTART:'+date.replaceAll('-','')+'T'+time.replaceAll(':','')+'00','DURATION:PT15M','SUMMARY:'+escape(title)];
  if(delay>=0)lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+escape(title),'TRIGGER:'+(delay?'-PT'+delay+'M':'PT0M'),'END:VALARM');
  lines.push('END:VEVENT','END:VCALENDAR');
- downloadText('ENAL-'+date+'.ics',lines.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');
+ downloadText('LOCK-IN-'+date+'.ics',lines.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');
  $('#feedback614').textContent='Open the file in Calendar and check the alert. This exports one occurrence. Later edits do not sync.'
 }
 function bind614(){
@@ -1675,7 +1742,7 @@ function bind614(){
  }
  for(const {t,at,token} of alerts)if(!seen[token]&&localStorage.getItem(notifyKey)==='on'&&window.Notification?.permission==='granted'&&navigator.serviceWorker?.controller){
  seen[token]={at};persist();
- navigator.serviceWorker.ready.then(r=>r.showNotification('ENAL OS', {body:'Scheduled task at '+clock613(t.time613),tag:'enal-task-'+t.id,data:{planner614:true}})).catch(()=>{})
+ navigator.serviceWorker.ready.then(r=>r.showNotification('LOCK IN', {body:'Scheduled task at '+clock613(t.time613),tag:'enal-task-'+t.id,data:{planner614:true}})).catch(()=>{})
  }
  }
  function persist(){try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([,v])=>v?.at>Date.now()-86400000))))}catch{}}
@@ -1685,7 +1752,7 @@ function bind614(){
  const msg=$('#feedback614');
  if(localStorage.getItem(notifyKey)==='on'){localStorage.removeItem(notifyKey);b.textContent='Enable browser alerts';msg.textContent='Browser alerts disabled. In-app alerts remain available.';return}
  if(!window.Notification||!navigator.serviceWorker?.controller){msg.textContent='Browser alerts need a supported installed or HTTPS app. Use the calendar file here.';return}
- try{if(await Notification.requestPermission()==='granted'){localStorage.setItem(notifyKey,'on');b.textContent='Disable browser alerts';msg.textContent='Browser alerts enabled for this device while ENAL OS runs.';scan()}else msg.textContent='Permission not granted. In-app alerts still work.'}catch{msg.textContent='Browser alerts unavailable. Use Add to calendar.'}
+ try{if(await Notification.requestPermission()==='granted'){localStorage.setItem(notifyKey,'on');b.textContent='Disable browser alerts';msg.textContent='Browser alerts enabled for this device while LOCK IN runs.';scan()}else msg.textContent='Permission not granted. In-app alerts still work.'}catch{msg.textContent='Browser alerts unavailable. Use Add to calendar.'}
  });
  setInterval(scan,15000);window.addEventListener('focus',scan);document.addEventListener('visibilitychange',scan);
  new MutationObserver(scan).observe($('#page'),{childList:true});scan()
@@ -1788,7 +1855,7 @@ function tail629(raw,fallback){
  return {title,when,time}
 }
 function dates635(p){
- const first=shiftDays(localDate(),Number(p.when)),end=p.until633;
+ const first=p.first||shiftDays(localDate(),Number(p.when)),end=p.until633;
  const days=(Date.parse(end)-Date.parse(first))/86400000;
  let count=days+1,last=end;
  if(p.repeat==='weekly'){
@@ -1797,8 +1864,8 @@ function dates635(p){
  count=Math.floor((days+1)/7)*5;
  const start=parseDate(first).getDay();
  for(let i=0;i<(days+1)%7;i++){const day=(start+i)%7;if(day>0&&day<6)count++}
- const finalDay=parseDate(end).getDay();
- if(finalDay===0||finalDay===6)last=shiftDays(end,finalDay===0?-2:-1)
+ if(start===0||start===6)count++;const finalDay=parseDate(end).getDay();
+ if(finalDay===0||finalDay===6)last=shiftDays(end,finalDay===0?-2:-1);if(last<first)last=first
  }else if(p.repeat==='monthly'){
  const a=parseDate(first),b=parseDate(end),target=p.repeatDay||a.getDate();
  let m=b.getMonth(),y=b.getFullYear();
@@ -1980,7 +2047,7 @@ function billPressurePanel(){
  const bills=weekBillSummary(),obligations=bills.dueAmount+bills.overdueAmount;
  const remaining=hasBalance?Number(data.settings.cashOnHand)-obligations:null;
  const result=hasBalance?'<div class="week-finance" style="margin-top:12px"><div><span class="eyebrow">LATEST CASH SNAPSHOT</span><strong>'+money(Number(data.settings.cashOnHand))+'</strong><span class="small muted">'+(snapshotDate?'Updated '+esc(shortDate(snapshotDate)):'Date not recorded')+'</span></div><div><span class="eyebrow">SAVED BILL OBLIGATIONS</span><strong>'+money(obligations)+'</strong><span class="small muted">'+bills.overdue.length+' overdue bill(s) + '+bills.upcoming.length+' due in next 7 days</span></div><div><span class="eyebrow">'+(remaining<0?'POTENTIAL SHORTFALL':'ESTIMATED REMAINING')+'</span><strong class="'+(remaining<0?'money-negative':'money-positive')+'">'+(remaining<0?'−':'')+money(Math.abs(remaining))+'</strong></div></div>':'<p class="small muted" style="margin-top:10px">Record your actual balance in Cash on Hand Check-in above to calculate this estimate.</p>';
- return '<section class="card card-pad" id="bill-pressure-panel"><div class="card-head"><div><span class="eyebrow">BILL PRESSURE CHECK</span><h3>Estimated Cash After Saved Bills</h3><p class="small muted">A planning estimate using your manual balance snapshot and saved unpaid bill schedules.</p></div></div>'+result+(stale?'<p class="note warn" style="margin-top:12px">'+(hasBalance?'Your cash snapshot is more than 7 days old or has no valid date. Update it before relying on this estimate.':'No recent cash snapshot is available yet.')+'</p>':'')+'<p class="small muted">This is not a safe-to-spend amount. It subtracts only saved overdue bills and bills due within 7 days. It excludes food, fuel, daily living costs, unrecorded expenses, and income you have not received. Check whether bills were already paid outside ENAL OS before relying on the estimate.</p></section>';
+ return '<section class="card card-pad" id="bill-pressure-panel"><div class="card-head"><div><span class="eyebrow">BILL PRESSURE CHECK</span><h3>Estimated Cash After Saved Bills</h3><p class="small muted">A planning estimate using your manual balance snapshot and saved unpaid bill schedules.</p></div></div>'+result+(stale?'<p class="note warn" style="margin-top:12px">'+(hasBalance?'Your cash snapshot is more than 7 days old or has no valid date. Update it before relying on this estimate.':'No recent cash snapshot is available yet.')+'</p>':'')+'<p class="small muted">This is not a safe-to-spend amount. It subtracts only saved overdue bills and bills due within 7 days. It excludes food, fuel, daily living costs, unrecorded expenses, and income you have not received. Check whether bills were already paid outside LOCK IN before relying on the estimate.</p></section>';
 }
 function weeklyMoneyOverview(){
  const end=localDate(),start=shiftDays(end,-6),records=data.transactions.filter(t=>t&&typeof t.date==="string"&&t.date>=start&&t.date<=end&&["income","expense"].includes(t.type)&&Number.isFinite(Number(t.amount))&&Number(t.amount)>0);
@@ -1994,7 +2061,7 @@ function weeklyMoneyOverview(){
  const grabGross=grab.reduce((s,d)=>s+d.gross,0),grabCosts=grab.reduce((s,d)=>s+d.fuel+d.other,0),grabNet=grab.reduce((s,d)=>s+d.net,0);
  const daysWithRecords=new Set(records.map(t=>t.date)).size,daysWithoutRecords=7-daysWithRecords;
  const dailyTarget=Math.max(0,Number(data.settings.dailyGrabGoal)||0),weeklyTarget=dailyTarget*6,weeklyTargetPct=weeklyTarget?Math.min(100,Math.round(Math.max(0,grabNet)/weeklyTarget*100)):0;
- return '<section class="card card-pad" id="weekly-money-overview"><div class="card-head"><div><span class="eyebrow">LAST 7 CALENDAR DAYS</span><h3>Weekly Money Overview</h3><p class="small muted">All recorded transactions, plus a separate Grab operating breakdown.</p><div class="section-actions"><button class="btn btn-small" data-act="weekly-money-export">↓ Export weekly CSV</button></div></div></div><div class="stats-grid">'+stat('↗',money(totals.income),'All recorded income','green')+stat('↘',money(totals.expense),'All recorded expenses','red')+stat('≈',money(net),'Overall recorded net',net<0?'red':'green')+'</div><div class="week-compare" aria-label="Comparison with previous seven days"><div><span class="eyebrow">INCOME CHANGE</span><strong class="'+(totals.income>=previousTotals.income?'money-positive':'money-negative')+'">'+deltaLabel(totals.income,previousTotals.income)+'</strong><span class="small muted">Previous: '+money(previousTotals.income)+'</span></div><div><span class="eyebrow">EXPENSE CHANGE</span><strong class="'+(totals.expense<=previousTotals.expense?'money-positive':'money-negative')+'">'+deltaLabel(totals.expense,previousTotals.expense)+'</strong><span class="small muted">Previous: '+money(previousTotals.expense)+'</span></div><div><span class="eyebrow">NET CHANGE</span><strong class="'+(net>=previousNet?'money-positive':'money-negative')+'">'+deltaLabel(net,previousNet)+'</strong><span class="small muted">Previous net: '+money(previousNet)+'</span></div></div><p class="small muted" style="margin-top:8px">Changes compare the last 7 calendar days with the 7 days before that. They reflect recorded entries only.</p><p class="small muted" id="weekly-data-coverage" style="margin-top:8px">Data coverage: <strong>'+daysWithRecords+'/7 days</strong> have at least one recorded transaction. '+(daysWithoutRecords?daysWithoutRecords+' day(s) have no entries; that does not mean income was zero.':'Every day has at least one entry.')+'</p><div class="week-finance" style="margin-top:14px"><div><span class="eyebrow">GRAB INCOME</span><strong>'+money(grabGross)+'</strong></div><div><span class="eyebrow">GRAB COSTS</span><strong>'+money(grabCosts)+'</strong></div><div><span class="eyebrow">GRAB NET</span><strong class="'+(grabNet<0?'money-negative':'money-positive')+'">'+money(grabNet)+'</strong></div></div>'+(weeklyTarget?'<section class="card card-pad" id="weekly-grab-target" style="margin-top:14px"><div class="flex-between"><div><span class="eyebrow">WEEKLY GRAB NET TARGET · 6 WORKDAYS</span><h3 style="margin:6px 0">'+money(grabNet)+' / '+money(weeklyTarget)+'</h3></div><strong>'+weeklyTargetPct+'%</strong></div><div class="meter" style="margin-top:10px"><div style="width:'+weeklyTargetPct+'%"></div></div><p class="small muted" style="margin-top:8px">'+money(Math.max(0,weeklyTarget-grabNet))+' remaining. Weekly target = your saved daily net target × 6 workdays.</p></section>':'<p class="small muted" id="weekly-grab-target" style="margin-top:14px">Set a daily Grab net target to see your 6-day weekly goal.</p>')+'<details class="grab-history" style="margin-top:14px"><summary>Daily breakdown — latest first</summary><div class="grab-table-wrap"><table><thead><tr><th>Date</th><th>Income</th><th>Expenses</th><th>Overall net</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></details><p class="small muted">Transactions are included by their saved dates. Bill payments logged by ENAL OS count as expenses. Grab net excludes generic non-Grab categories except Fuel/Grab Fuel, which are treated as Grab fuel. Monthly net is not cash on hand; expenses may be missing or already deducted from payouts.</p></section>'
+ return '<section class="card card-pad" id="weekly-money-overview"><div class="card-head"><div><span class="eyebrow">LAST 7 CALENDAR DAYS</span><h3>Weekly Money Overview</h3><p class="small muted">All recorded transactions, plus a separate Grab operating breakdown.</p><div class="section-actions"><button class="btn btn-small" data-act="weekly-money-export">↓ Export weekly CSV</button></div></div></div><div class="stats-grid">'+stat('↗',money(totals.income),'All recorded income','green')+stat('↘',money(totals.expense),'All recorded expenses','red')+stat('≈',money(net),'Overall recorded net',net<0?'red':'green')+'</div><div class="week-compare" aria-label="Comparison with previous seven days"><div><span class="eyebrow">INCOME CHANGE</span><strong class="'+(totals.income>=previousTotals.income?'money-positive':'money-negative')+'">'+deltaLabel(totals.income,previousTotals.income)+'</strong><span class="small muted">Previous: '+money(previousTotals.income)+'</span></div><div><span class="eyebrow">EXPENSE CHANGE</span><strong class="'+(totals.expense<=previousTotals.expense?'money-positive':'money-negative')+'">'+deltaLabel(totals.expense,previousTotals.expense)+'</strong><span class="small muted">Previous: '+money(previousTotals.expense)+'</span></div><div><span class="eyebrow">NET CHANGE</span><strong class="'+(net>=previousNet?'money-positive':'money-negative')+'">'+deltaLabel(net,previousNet)+'</strong><span class="small muted">Previous net: '+money(previousNet)+'</span></div></div><p class="small muted" style="margin-top:8px">Changes compare the last 7 calendar days with the 7 days before that. They reflect recorded entries only.</p><p class="small muted" id="weekly-data-coverage" style="margin-top:8px">Data coverage: <strong>'+daysWithRecords+'/7 days</strong> have at least one recorded transaction. '+(daysWithoutRecords?daysWithoutRecords+' day(s) have no entries; that does not mean income was zero.':'Every day has at least one entry.')+'</p><div class="week-finance" style="margin-top:14px"><div><span class="eyebrow">GRAB INCOME</span><strong>'+money(grabGross)+'</strong></div><div><span class="eyebrow">GRAB COSTS</span><strong>'+money(grabCosts)+'</strong></div><div><span class="eyebrow">GRAB NET</span><strong class="'+(grabNet<0?'money-negative':'money-positive')+'">'+money(grabNet)+'</strong></div></div>'+(weeklyTarget?'<section class="card card-pad" id="weekly-grab-target" style="margin-top:14px"><div class="flex-between"><div><span class="eyebrow">WEEKLY GRAB NET TARGET · 6 WORKDAYS</span><h3 style="margin:6px 0">'+money(grabNet)+' / '+money(weeklyTarget)+'</h3></div><strong>'+weeklyTargetPct+'%</strong></div><div class="meter" style="margin-top:10px"><div style="width:'+weeklyTargetPct+'%"></div></div><p class="small muted" style="margin-top:8px">'+money(Math.max(0,weeklyTarget-grabNet))+' remaining. Weekly target = your saved daily net target × 6 workdays.</p></section>':'<p class="small muted" id="weekly-grab-target" style="margin-top:14px">Set a daily Grab net target to see your 6-day weekly goal.</p>')+'<details class="grab-history" style="margin-top:14px"><summary>Daily breakdown — latest first</summary><div class="grab-table-wrap"><table><thead><tr><th>Date</th><th>Income</th><th>Expenses</th><th>Overall net</th><th>Grab net</th></tr></thead><tbody>'+rows+'</tbody></table></div></details><p class="small muted">Transactions are included by their saved dates. Bill payments logged by LOCK IN count as expenses. Grab net excludes generic non-Grab categories except Fuel/Grab Fuel, which are treated as Grab fuel. Monthly net is not cash on hand; expenses may be missing or already deducted from payouts.</p></section>'
 }
 function financeOverview(ft){
  const day=localDate(),hist=data.settings.dailyAccountHistory,saved=Array.isArray(hist)&&hist.find(x=>x?.date===day);
@@ -2148,11 +2215,29 @@ function slider585(){
  return `<section class="card slider585" id="slider585" aria-label="Why I work"><div class="flex-between"><div><span class="eyebrow">PURPOSE / MY REASON</span><h3>Why I work</h3></div><button class="btn btn-small" data-act="nav" data-page="motivation">Edit slides</button></div>${x?`<div class="slide-photo585"><img src="${esc(x.image)}" alt="${esc(x.slideTitle585||x.caption||'My motivation')}" decoding="async"></div><div class="slide-caption585"><span class="photo-category593">${esc(photoLabel593(x))}</span> <button class="btn btn-small" data-globe-open590="${esc(x.id)}">View full photo</button><h3>${esc(x.slideTitle585||'My reason')}</h3><p>${esc(x.caption||'Remember why you started.')}</p></div><div class="slide-controls585"><button class="btn" data-slide-step585="-1" aria-label="Previous photo" ${pics.length<2?'disabled':''}>&lsaquo;</button><div class="slide-dots585">${pics.map((p,j)=>`<button data-slide-index585="${j}" aria-label="Photo ${j+1} of ${pics.length}" aria-current="${j===i?'true':'false'}"></button>`).join('')}</div><small aria-live="polite">${i+1}/${pics.length}</small><button class="btn" data-slide-step585="1" aria-label="Next photo" ${pics.length<2?'disabled':''}>&rsaquo;</button></div>`:`<div class="slide-empty585"><h3>Remember your reasons.</h3><p>Add a picture of your family, goals or the life you are building.</p><button class="btn btn-primary" data-act="nav" data-page="motivation">Add or show photos</button></div>`}</section>`
 }
 function refreshSlider585(){const el=document.querySelector('#slider585');if(el)el.outerHTML=slider585()}
+function percent638(n){return Number.isFinite(n)?Math.max(0,Math.min(100,n)):50}
+function position638(p){return percent638(p.x638)+'% '+percent638(p.y638)+'%'}
 function editSlide585(key){
  const x=data.motivations.find(p=>p.id===key);if(!x)return;
  const d=document.createElement('dialog');d.className='va-modal life-dialog581';d.setAttribute('aria-labelledby','slide-title585');
- d.innerHTML=`<form><h2 id="slide-title585">Edit motivation photo</h2><label>Title<input class="field" name="title" maxlength="80" value="${esc(x.slideTitle585||'')}" placeholder="My reason"></label><label>Vision category<select class="field" name="category593">${photoCats593.map(([k,label])=>`<option value="${k}" ${k===photoCategory593(x)?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>Why this matters<textarea class="field" name="caption" rows="3" maxlength="180">${esc(x.caption||'')}</textarea></label><label><input type="checkbox" name="show" ${x.slideHidden585!==true?'checked':''}> Show in dashboard slider</label><label><input type="checkbox" name="pin" ${data.settings.slidePin585===key?'checked':''}> First photo when opening dashboard</label><p role="status" class="small muted"></p><div class="bar549"><button type="button" class="btn" data-cancel585>Cancel</button><button class="btn btn-primary" type="submit">Save photo</button></div></form>`;
- d.querySelector('[data-cancel585]').onclick=()=>d.close();d.querySelector('form').onsubmit=e=>{e.preventDefault();const current=data.motivations.find(p=>p.id===key);if(!current)return d.close();const fd=new FormData(e.target),old=data.motivations,oldPin=data.settings.slidePin585,show=fd.has('show');data.motivations=old.map(p=>p.id===key?{...p,slideTitle585:String(fd.get('title')||'').trim().slice(0,80),caption:String(fd.get('caption')||'').trim().slice(0,180),slideHidden585:!show,category593:photoCategory593({category593:fd.get("category593")})}:p);if(show&&fd.has('pin'))data.settings.slidePin585=key;else if(oldPin===key)delete data.settings.slidePin585;
+ d.innerHTML=`<form><h2 id="slide-title585">Edit motivation photo</h2><div class="crop638"><strong>Landscape preview</strong><img alt="Banner preview"><label><span>Photo position</span><input type="range" min="0" max="100" step="1" value="50" disabled></label><button class="btn btn-small" type="button">Center</button></div><label>Title<input class="field" name="title" maxlength="80" value="${esc(x.slideTitle585||'')}" placeholder="My reason"></label><label>Vision category<select class="field" name="category593">${photoCats593.map(([k,label])=>`<option value="${k}" ${k===photoCategory593(x)?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>Why this matters<textarea class="field" name="caption" rows="3" maxlength="180">${esc(x.caption||'')}</textarea></label><label><input type="checkbox" name="show" ${x.slideHidden585!==true?'checked':''}> Show in landscape banner</label><label><input type="checkbox" name="pin" ${data.settings.slidePin585===key?'checked':''}> Show first when opening LOCK IN</label><p role="status" class="small muted"></p><div class="bar549"><button type="button" class="btn" data-cancel585>Cancel</button><button class="btn btn-primary" type="submit">Save photo</button></div></form>`;
+ const box=d.querySelector('.crop638'),preview=box.querySelector('img'),range=box.querySelector('input'),pos={x638:percent638(x.x638),y638:percent638(x.y638)};
+ let axis='y638';
+ function layout638(){
+ const live=document.querySelector('#land637 .frame637');
+ const ratio=live?.clientHeight?live.clientWidth/live.clientHeight:Math.max(1,(innerWidth-32)/Math.max(94,Math.min(186,innerHeight*.16)));
+ preview.style.aspectRatio=String(ratio);
+ if(!preview.naturalWidth)return;
+ const diff=preview.naturalWidth/preview.naturalHeight-ratio;
+ axis=diff>0?'x638':'y638';
+ range.disabled=false;range.value=pos[axis];box.querySelector('span').textContent=diff>0?'Left to right':'Top to bottom';
+ preview.style.objectPosition=position638(pos)
+ }
+ preview.onload=layout638;preview.src=x.image;
+ range.oninput=()=>{pos[axis]=Number(range.value);preview.style.objectPosition=position638(pos)};
+ box.querySelector('button').onclick=()=>{pos.x638=pos.y638=50;layout638()};
+ const watcher638=new ResizeObserver(layout638);watcher638.observe(box);d.addEventListener('close',()=>watcher638.disconnect(),{once:true});
+ d.querySelector('[data-cancel585]').onclick=()=>d.close();d.querySelector('form').onsubmit=e=>{e.preventDefault();const current=data.motivations.find(p=>p.id===key);if(!current)return d.close();const fd=new FormData(e.target),old=data.motivations,oldPin=data.settings.slidePin585,show=fd.has('show');data.motivations=old.map(p=>p.id===key?{...p,slideTitle585:String(fd.get('title')||'').trim().slice(0,80),caption:String(fd.get('caption')||'').trim().slice(0,180),slideHidden585:!show,...pos,category593:photoCategory593({category593:fd.get("category593")})}:p);if(show&&fd.has('pin'))data.settings.slidePin585=key;else if(oldPin===key)delete data.settings.slidePin585;
  if(!save()){data.motivations=old;if(oldPin===undefined)delete data.settings.slidePin585;else data.settings.slidePin585=oldPin;d.querySelector('[role=status]').textContent='Save failed. No changes applied.';return}slideId585='';d.close();render();notify('Motivation updated.')};d.onclose=()=>d.remove();document.body.append(d);d.showModal()
 }
 function moveSlide585(key,delta){const pics=slidePics585(),i=pics.findIndex(x=>x.id===key),j=i+delta;if(i<0||j<0||j>=pics.length)return;const old=data.settings.slideOrder585,order=pics.map(p=>p.id);[order[i],order[j]]=[order[j],order[i]];data.settings.slideOrder585=order;if(!save()){if(old===undefined)delete data.settings.slideOrder585;else data.settings.slideOrder585=old;return}render()}
@@ -2315,7 +2400,7 @@ document.addEventListener('change',e=>{const b=e.target;if(b.matches('[data-drea
 
 function motivationPage(){
  const all=slidePics585(),pics=filteredPics593();
- return `<div class="welcome"><div><h2>Vision Board</h2><p>Keep your reasons, dreams and goals in one place.</p></div><button class="btn btn-primary" data-act="motivation-upload" ${data.motivations.length>=12?'disabled':''}>+ Add picture</button></div><input id="motivation-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><div class="motivation-note"><strong>${data.motivations.length}/12 pictures</strong><span>Private device storage. Reorder and edit your dashboard photos.</span></div>${photoCategories593(all)}<div class="gallery-switch590" role="group" aria-label="Photo view"><button class="btn" data-gallery-view590="globe" aria-pressed="${galleryView590==='globe'}">Photo Globe</button><button class="btn" data-gallery-view590="grid" aria-pressed="${galleryView590==='grid'}">Grid / Manage</button></div><div class="globe-section590" ${galleryView590==='grid'?'hidden':''}>${globe590(pics)}</div><div class="filter-note593 small muted" ${galleryView590==='globe'||photoFilter593==='all'?'hidden':''}>Switch to All photos to change the overall slide order.</div><div class="motivation-grid" ${galleryView590==='globe'?'hidden':''}>${pics.length?pics.map((x,i)=>`<article class="card motivation-card"><img src="${esc(x.image)}" alt="${esc(x.slideTitle585||x.caption||'Personal motivation picture')}" loading="lazy"><div class="motivation-caption"><span class="photo-category593">${esc(photoLabel593(x))}</span><h3>${esc(x.slideTitle585||'My reason')}</h3><p>${esc(x.caption||'A reminder to keep going.')}</p><small>${x.slideHidden585===true?'Hidden from Home':data.settings.slidePin585===x.id?'First slide':'Shown on Home'}</small><div class="life-actions581"><button class="btn btn-small" data-slide-edit585="${esc(x.id)}">Edit</button><button class="btn btn-small" data-slide-move585="-1" data-id="${esc(x.id)}" aria-label="Move earlier" ${photoFilter593!=='all'||i===0?'disabled':''}>&uarr;</button><button class="btn btn-small" data-slide-move585="1" data-id="${esc(x.id)}" aria-label="Move later" ${photoFilter593!=='all'||i===pics.length-1?'disabled':''}>&darr;</button><button class="btn btn-small btn-danger" data-slide-delete585="${esc(x.id)}">Remove</button></div></div></article>`).join(''):empty('','Add your first photo of a reason, goal or dream.')}</div>${dreamPanel594()}<p class="note">Photos are resized before saving. Export a JSON backup before changing devices. The slider is manual so you control the pace.</p>`
+ return `<div class="welcome"><div><h2>Vision Board</h2><p>Tap the banner above to adjust the current photo.</p></div><button class="btn btn-primary" data-act="motivation-upload" ${data.motivations.length>=12?'disabled':''}>+ Add picture</button></div><input id="motivation-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><div class="motivation-note"><strong>${data.motivations.length}/12 pictures</strong><span>Private device storage. Reorder and edit your dashboard photos.</span></div>${photoCategories593(all)}<div class="gallery-switch590" role="group" aria-label="Photo view"><button class="btn" data-gallery-view590="globe" aria-pressed="${galleryView590==='globe'}">Photo Globe</button><button class="btn" data-gallery-view590="grid" aria-pressed="${galleryView590==='grid'}">Grid / Manage</button></div><div class="globe-section590" ${galleryView590==='grid'?'hidden':''}>${globe590(pics)}</div><div class="filter-note593 small muted" ${galleryView590==='globe'||photoFilter593==='all'?'hidden':''}>Switch to All photos to change the overall slide order.</div><div class="motivation-grid" ${galleryView590==='globe'?'hidden':''}>${pics.length?pics.map((x,i)=>`<article class="card motivation-card"><img src="${esc(x.image)}" alt="${esc(x.slideTitle585||x.caption||'Personal motivation picture')}" loading="lazy"><div class="motivation-caption"><span class="photo-category593">${esc(photoLabel593(x))}</span><h3>${esc(x.slideTitle585||'My reason')}</h3><p>${esc(x.caption||'A reminder to keep going.')}</p><small>${x.slideHidden585===true?'Hidden from Home':data.settings.slidePin585===x.id?'First slide':'Shown on Home'}</small><div class="life-actions581"><button class="btn btn-small" data-slide-edit585="${esc(x.id)}">Edit</button><button class="btn btn-small" data-slide-move585="-1" data-id="${esc(x.id)}" aria-label="Move earlier" ${photoFilter593!=='all'||i===0?'disabled':''}>&uarr;</button><button class="btn btn-small" data-slide-move585="1" data-id="${esc(x.id)}" aria-label="Move later" ${photoFilter593!=='all'||i===pics.length-1?'disabled':''}>&darr;</button><button class="btn btn-small btn-danger" data-slide-delete585="${esc(x.id)}">Remove</button></div></div></article>`).join(''):empty('','Add your first photo of a reason, goal or dream.')}</div>${dreamPanel594()}<p class="note">Photos are resized before saving. Export a JSON backup before changing devices. The slider is manual so you control the pace.</p>`
 }
 async function prepareMotivationImage(file){
  if(!file||!/^image\/(jpeg|png|webp|gif)$/.test(file.type))return notify('Choose a JPG, PNG, WebP, or GIF image.');
@@ -2340,11 +2425,11 @@ function appearance573(){const choice=data.settings.appearance573;return ['light
 function applyAppearance573(){
  const choice=appearance573(),light=choice==='light'||(choice==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);
  document.documentElement.dataset.theme573=light?'light':'dark';
- document.querySelector('meta[name="theme-color"]')?.setAttribute('content',light?'#f2f2f7':'#1c1c1e')
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',light?'#f2f4ee':'#101416')
 }
 function appearancePanel573(){
  const current=appearance573();
- return `<section class="card settings-card appearance573"><h3>Appearance</h3><p>Choose how ENAL OS looks on this device.</p><fieldset><legend class="input-label">Color theme</legend>${[['light','Light','White and soft gray'],['dark','Dark','Black and graphite'],['system','System','Follow your device']].map(([key,title,desc])=>`<label><input type="radio" name="appearance573" value="${key}" ${current===key?'checked':''}><span class="preview573 ${key}"><i></i><b></b><b></b></span><span><strong>${title}</strong><small>${desc}</small></span></label>`).join('')}</fieldset><p class="small muted">Saved on this device. Your records stay unchanged.</p></section>`
+ return `<section class="card settings-card appearance573"><h3>Appearance</h3><p>Choose how LOCK IN looks on this device.</p><fieldset><legend class="input-label">Color theme</legend>${[['light','Light','White and olive'],['dark','Dark','Graphite and lime'],['system','System','Follow your device']].map(([key,title,desc])=>`<label><input type="radio" name="appearance573" value="${key}" ${current===key?'checked':''}><span class="preview573 ${key}"><i></i><b></b><b></b></span><span><strong>${title}</strong><small>${desc}</small></span></label>`).join('')}</fieldset><p class="small muted">Saved on this device. Your records stay unchanged.</p></section>`
 }
 document.addEventListener('change',e=>{
  if(e.target.name!=='appearance573'||!['light','dark','system'].includes(e.target.value))return;
@@ -2361,7 +2446,7 @@ function healthPanel577(){
  const storage=readable?(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':(bytes/1024).toFixed(1)+' KB'):'Unavailable';
  const row=(label,value,detail)=>`<div class="health-row577"><div><strong>${label}</strong><small>${detail}</small></div><b>${esc(value)}</b></div>`;
  const last=meta.lastBackupRequestedAt,age=Number.isFinite(Date.parse(last))?Math.max(0,Math.floor((Date.now()-Date.parse(last))/86400000)):null;
- return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.3.5</span></div>
+ return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.4.4</span></div>
  ${row('Local records',storageIssue?'Needs recovery':writeFailed?'Save failed':readable?'Readable':'Unavailable','Current browser storage')}
  ${row('Record size',storage,'Approximate UTF-8 size, including local copies')}
  ${row('Last saved',saveTimeLabel(meta.lastSavedAt),'Latest successful save recorded')}
@@ -2380,14 +2465,14 @@ async function inspectHealth577(){
  label.textContent='Checking...';
  try{
  if(!('serviceWorker'in navigator)||!('caches'in window)){label.textContent='Not supported';return}
- const cacheName='enal-os-app-shell-v6.3.5-20261217';
+ const cacheName='enal-os-app-shell-v6.4.4-20261217';
  if(!(await caches.keys()).includes(cacheName)){label.textContent='Not cached yet';return}
- const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.3.5','styles.css?v=6.3.5','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+ const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.4.4','styles.css?v=6.4.4','manifest.webmanifest','icons/lock-in-192.png','icons/lock-in-512.png'];
  const complete=(await Promise.all(files.map(f=>cache.match(new URL(f,location.href))))).every(Boolean);
  if(!complete){label.textContent='Incomplete cache';return}
  const controller=navigator.serviceWorker.controller;if(!controller){label.textContent='Awaiting activation';return}
  const version=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null)},1000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};try{controller.postMessage('ENAL_VERSION',[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(null)}});
- label.textContent=version==='6.3.5'?'Ready':version?'Reopen to align versions':'Controller version unverified'
+ label.textContent=version==='6.4.4'?'Ready':version?'Reopen to align versions':'Controller version unverified'
  }catch{label.textContent='Check unavailable'}
 }
 document.addEventListener('click',async e=>{
@@ -2404,14 +2489,31 @@ document.addEventListener('click',async e=>{
 window.addEventListener('online',inspectHealth577);window.addEventListener('offline',inspectHealth577);
 navigator.serviceWorker?.addEventListener('controllerchange',inspectHealth577);
 
-function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v6.3.5 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
+function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>LOCK IN v6.4.4 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. LOCK IN records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
 function modal(title,content){$('#dialog-root').innerHTML=`<div class="dialog-overlay" data-act="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="dialog-close" type="button" data-act="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">${content}</div></div></div>`;setTimeout(()=>$('#dialog-root .field')?.focus(),30)}
 const footer=(button='Save')=>`<div class="dialog-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit">${esc(button)}</button></div>`;
 const option=(v,label,selected)=>`<option value="${esc(v)}" ${String(selected)===String(v)?'selected':''}>${esc(label)}</option>`;
 document.addEventListener('change',e=>{
  if(e.target.matches('#entity-form[data-entity="task"] select[name="repeat"]'))document.getElementById('end633').hidden=e.target.value==='none'
 });
-function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Plan tomorrow" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"><div class="presets562"><button type="button" class="btn btn-small" data-due610="0">Today</button><button type="button" class="btn btn-small" data-due610="1">Tomorrow</button><button type="button" class="btn btn-small" data-due610="7">In 7 days</button><button type="button" class="btn btn-small" data-due610="">No deadline</button></div></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${(t.id&&t.project&&!cats556.some(x=>x[0]===t.project)?option(t.project,'Keep existing: '+t.project,t.project):'')+catMenu556(t.project)}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat" ${dreamLink595(t)?'disabled':''}>${menu615(t.repeat)}</select></div><div class="input-group full" id="end633" ${!t.repeat||t.repeat==="none"||dreamLink595(t)?"hidden":""}><label class="input-label" for="until633">Repeat until (optional)</label><input type="date" class="field" id="until633" name="until633" value="${esc(t.until633||"")}"><small>Includes this date if scheduled. Leave blank to keep repeating.</small></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div><div class="extra610"><label>Scheduled time (optional)<input type="time" class="field" name="time613" value="${esc(t.time613||'')}"></label>${controls614(t)}${field612(t)}<label><input type="checkbox" name="my610" ${t.my610===localDate()?"checked":""}> Pin to My Day without changing the deadline</label><label>Steps (one per line)<textarea class="field" name="steps610" maxlength="4000" placeholder="Draft caption&#10;Design graphic&#10;Schedule post">${esc((t.steps610||[]).map(s=>s.title).join("\n"))}</textarea></label><label><input type="checkbox" name="template624"> Save as a reusable template</label><small>Copies the title, category, priority, notes and steps. Schedule and reminders stay with this task.</small></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`)}
+function bind636(t){
+ const f=document.querySelector('#entity-form[data-entity="task"]'),out=document.getElementById('plan636');
+ if(!f||!out)return;
+ function refresh(){
+ const first=f.elements.due.value,repeat=f.elements.repeat.value,until633=f.elements.until633.value;
+ out.textContent='';
+ if(!repeat||repeat==='none'||f.elements.repeat.disabled)return;
+ if(!first||until633&&until633<first){out.textContent=first?'End date is before the due date.':'Choose a start date.';return}
+ const repeatDay=t.due===first&&t.repeat===repeat&&t.repeatDay||Number(first.slice(8));
+ if(until633)out.innerHTML=dates635({first,repeat,repeatDay,until633});
+ else out.textContent='Next after completion: '+shortDate(advanceTask(first,repeat,repeatDay));
+ if(first<localDate()&&until633)out.append(' Includes past dates. Missed repeats are skipped on completion.');
+ }
+ for(const event of ['input','change'])f.addEventListener(event,e=>{if(['due','repeat','until633'].includes(e.target.name))refresh()});
+ f.addEventListener('click',e=>{if(e.target.closest('[data-due610]'))setTimeout(refresh,0)});
+ refresh()
+}
+function taskForm(t){t=t||{title:'',notes:'',due:localDate(),priority:'medium',project:filter556||'personal',repeat:'none'};modal(t.id?'Edit task':'New checklist task',`<form id="entity-form" data-entity="task" data-id="${esc(t.id||'')}"><div class="input-group"><label class="input-label">Task title *</label><input class="field" name="title" required maxlength="140" placeholder="e.g. Plan tomorrow" value="${esc(t.title)}"></div><div class="form-grid"><div class="input-group"><label class="input-label">Due date</label><input class="field" name="due" type="date" value="${esc(t.due||'')}"><div class="presets562"><button type="button" class="btn btn-small" data-due610="0">Today</button><button type="button" class="btn btn-small" data-due610="1">Tomorrow</button><button type="button" class="btn btn-small" data-due610="7">In 7 days</button><button type="button" class="btn btn-small" data-due610="">No deadline</button></div></div><div class="input-group"><label class="input-label">Priority</label><select class="field" name="priority">${[['high','High'],['medium','Medium'],['low','Low']].map(x=>option(...x,t.priority)).join('')}</select></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="project">${(t.id&&t.project&&!cats556.some(x=>x[0]===t.project)?option(t.project,'Keep existing: '+t.project,t.project):'')+catMenu556(t.project)}</select></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="repeat" ${dreamLink595(t)?'disabled':''}>${menu615(t.repeat)}</select></div><div class="input-group full" id="end633" ${!t.repeat||t.repeat==="none"||dreamLink595(t)?"hidden":""}><label class="input-label" for="until633">Repeat until (optional)</label><input type="date" class="field" id="until633" name="until633" value="${esc(t.until633||"")}"><small>Includes this date if scheduled. Leave blank to keep repeating.</small><div id="plan636" role="status"></div></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="notes" maxlength="2000" placeholder="Extra context">${esc(t.notes)}</textarea></div></div><div class="extra610"><label>Scheduled time (optional)<input type="time" class="field" name="time613" value="${esc(t.time613||'')}"></label>${controls614(t)}${field612(t)}<label><input type="checkbox" name="my610" ${t.my610===localDate()?"checked":""}> Pin to My Day without changing the deadline</label><label>Steps (one per line)<textarea class="field" name="steps610" maxlength="4000" placeholder="Draft caption&#10;Design graphic&#10;Schedule post">${esc((t.steps610||[]).map(s=>s.title).join("\n"))}</textarea></label><label><input type="checkbox" name="template624"> Save as a reusable template</label><small>Copies the title, category, priority, notes and steps. Schedule and reminders stay with this task.</small></div>${t.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-task" data-id="${esc(t.id)}">Delete task</button>`:''}${footer()}</form>`);bind636(t)}
 function transactionForm(t){t=t||{type:'income',amount:'',date:localDate(),category:'Grab',note:''};modal(t.id?'Edit money record':'Record income or expense',`<form id="entity-form" data-entity="transaction" data-id="${esc(t.id||'')}"><div class="form-grid"><div class="input-group"><label class="input-label">Type</label><select class="field" name="type">${[['income','Income (+)'],['expense','Expense (−)']].map(x=>option(...x,t.type)).join('')}</select></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" required min="0.01" step="0.01" placeholder="1500" value="${esc(t.amount)}"></div><div class="input-group"><label class="input-label">Date</label><input class="field" type="date" name="date" required value="${esc(t.date)}"></div><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['Grab','BYD','Other income','Fuel','Grab Fuel','Grab expense','Food','Pigs Feed','Motor','Bills','Load','Personal','Velora','Other'].map(x=>option(x,x,t.category)).join('')}</select></div><div class="input-group full"><label class="input-label">Notes (optional)</label><textarea class="field" name="note" maxlength="500" placeholder="e.g. net Grab earnings; Gixxer fuel">${esc(t.note)}</textarea></div></div>${t.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-transaction" data-id="${esc(t.id)}">Delete record</button>`:''}${footer()}</form>`)}
 function billForm(b){b=b||{name:'',amount:'',nextDue:localDate(),cycle:'monthly',intervalDays:4,category:'Bills',active:true};modal(b.id?'Edit recurring bill':'Add recurring bill',`<form id="entity-form" data-entity="bill" data-id="${esc(b.id||'')}"><div class="form-grid"><div class="input-group full"><label class="input-label">Bill name *</label><input class="field" name="name" maxlength="100" required value="${esc(b.name)}" placeholder="e.g. Motor installment / Pigs feed"></div><div class="input-group"><label class="input-label">Amount in ₱ *</label><input class="field" type="number" name="amount" min="0.01" step="0.01" required value="${esc(b.amount)}"></div><div class="input-group"><label class="input-label">Next scheduled due date *</label><input class="field" type="date" name="nextDue" required value="${esc(b.nextDue)}"></div><div class="input-group"><label class="input-label">Repeats</label><select class="field" name="cycle">${[['monthly','Monthly'],['weekly','Every 7 days'],['interval','Every N days']].map(x=>option(...x,b.cycle)).join('')}</select></div><div class="input-group"><label class="input-label">N days (if applicable)</label><input class="field" type="number" name="intervalDays" min="1" max="365" value="${esc(b.intervalDays||4)}"></div><div class="input-group full"><label class="input-label">Expense category</label><select class="field" name="category">${['Bills','Pigs Feed','Motor','Fuel','Food','Load','Personal','Velora','Other'].map(x=>option(x,x,b.category)).join('')}</select></div></div><p class="small muted">The next due date moves forward only when you record a payment. Overdue scheduled payments stay visible.</p>${b.id?`<button class="btn btn-danger btn-small" type="button" data-act="delete-bill" data-id="${esc(b.id)}">Delete bill</button>`:''}${footer()}</form>`)}
 function ideaForm(i){i=i||{title:'',details:'',category:'General',status:'inbox'};modal(i.id?'Edit idea':'Capture an idea',`<form id="entity-form" data-entity="idea" data-id="${esc(i.id||'')}"><div class="input-group"><label class="input-label">Idea title *</label><input class="field" name="title" maxlength="120" required value="${esc(i.title)}" placeholder="e.g. Voice note for Grab trips"></div><div class="form-grid"><div class="input-group"><label class="input-label">Category</label><select class="field" name="category">${['General','Velora','Grab','Business','Personal','Finance','App feature'].map(x=>option(x,x,i.category)).join('')}</select></div><div class="input-group"><label class="input-label">Status</label><select class="field" name="status">${[['inbox','Inbox'],['planned','Planned'],['actioned','Actioned']].map(x=>option(...x,i.status)).join('')}</select></div><div class="input-group full"><label class="input-label">Describe the idea</label><textarea class="field" name="details" maxlength="4000" placeholder="What is the idea? How can it help you?">${esc(i.details)}</textarea></div></div>${i.id?`<button type="button" class="btn btn-danger btn-small" data-act="delete-idea" data-id="${esc(i.id)}">Delete idea</button>`:''}${footer()}</form>`)}
@@ -2468,7 +2570,7 @@ function toggleTask(task){
 function payBill(b){const amount=Number(b.amount)||0,oldDue=billNextDate(b);if(!confirm(`Record payment of ${money(amount)} for "${b.name}" due ${shortDate(oldDue)}?\n\nThis adds an expense record automatically.`))return;const newDue=nextBillDue(b),payId=id(),txnId=id();data.billPayments.push({id:payId,billId:b.id,billName:b.name,amount,date:localDate(),dueDate:oldDue,newDue,txnId});data.transactions.push({id:txnId,billPaymentId:payId,type:'expense',amount,date:localDate(),category:b.category||'Bills',note:`Payment: ${b.name} (due ${oldDue})`,createdAt:new Date().toISOString()});b.nextDue=newDue;save();render();notify(`Paid ${money(amount)}. Next due ${shortDate(newDue)}.`)}
 function undoBill(p){const b=data.bills.find(x=>x.id===p.billId),later=data.billPayments.some(x=>x.billId===p.billId&&x.date===p.date&&x.id!==p.id&&x.dueDate>=p.newDue);if(!b||b.nextDue!==p.newDue||later)return notify('Only the latest payment of an unchanged bill can be undone.');if(!confirm(`Undo payment of ${money(p.amount)} for ${p.billName}? The linked expense will also be removed.`))return;b.nextDue=p.dueDate;data.billPayments=data.billPayments.filter(x=>x.id!==p.id);data.transactions=data.transactions.filter(x=>x.id!==p.txnId);save();render();notify('Payment undone.');}
 function removeFrom(collection,key,label){if(!confirm(`Delete this ${label}? This cannot be undone unless you exported a backup.`))return;data[collection]=data[collection].filter(x=>x.id!==key);save();close();render();notify(`${label} deleted.`)}
-/* ENAL OS V1.6 — backup and local recovery safeguards. */
+/* LOCK IN V1.6 — backup and local recovery safeguards. */
 function snapshotCounts(d){return {tasks:d.tasks.length,money:d.transactions.length,bills:d.bills.length,savingsGoals:d.savingsGoals.length,savingsEntries:d.savingsMoves.length,routines:d.routines.length,ideas:d.ideas.length,velora:d.projectItems.length,journal:(d.journals||[]).length,motivationPictures:(d.motivations||[]).length,bibleVerses:Array.isArray(d.settings?.verses586)?d.settings.verses586.length:0,dreamGoals:Array.isArray(d.settings?.dreamGoals594)?d.settings.dreamGoals594.length:0,morningIntentions:Array.isArray(d.settings?.morningIntent584)?d.settings.morningIntent584.length:0,eveningReflections:Array.isArray(d.settings?.dailyReviews)?d.settings.dailyReviews.length:0,weeklyPlans:Array.isArray(d.settings?.weeklyReset602)?d.settings.weeklyReset602.length:0,monthlyReflections:Array.isArray(d.settings?.monthReview603)?d.settings.monthReview603.length:0,annualReflections:Array.isArray(d.settings?.annualReview604)?d.settings.annualReview604.length:0,futureLetters:Array.isArray(d.settings?.futureLetters605)?d.settings.futureLetters605.length:0}}
 function downloadText(name,contents,mime){const blob=new Blob([contents],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 function getRecovery(){try{const text=localStorage.getItem(RECOVERY_KEY);if(!text)return null;const copy=JSON.parse(text);if(!copy||copy.format!==1)return null;return {...copy,data:normalize(copy.data)}}catch(e){console.warn("Invalid local recovery:",e);return null}}
@@ -2508,12 +2610,12 @@ document.addEventListener('click',e=>{
  const raw=localStorage.getItem(KEY);if(!raw)return notify('Save a record first.');
  if(writeCheckpoint576(raw,'manual')){render();notify('Local checkpoint created.')}else notify('Checkpoint could not be saved. Export JSON instead.');return}
  if(e.target.closest('[data-restore576]'))return restoreCheckpoint576();
- if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.3.5'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
+ if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('LOCK-IN-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.4.4'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
 });
 
 function saveRecovery(reason){try{if(storageIssue)throw Error("Current storage requires repair.");localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:1,createdAt:new Date().toISOString(),reason,data}));return true}catch(e){notify("Local recovery snapshot failed. Export a JSON backup first.");console.error(e);return false}}
 function validateImport(raw){
- if(!raw||typeof raw!=="object"||Array.isArray(raw)||raw.version!==1)throw Error("Not an ENAL OS v1 backup.");
+ if(!raw||typeof raw!=="object"||Array.isArray(raw)||raw.version!==1)throw Error("Not an LOCK IN v1 backup.");
  const next=normalize(raw);
  for(const t of next.transactions){if(!["income","expense"].includes(t.type)||!Number.isFinite(Number(t.amount))||Number(t.amount)<=0)throw Error("Invalid type or amount in a money record.");}
  for(const b of next.bills){if(!Number.isFinite(Number(b.amount))||Number(b.amount)<=0)throw Error("Invalid amount in a recurring bill.");}
@@ -2531,7 +2633,7 @@ function recoverPrevious(){
   data=recovery.data;writeFailed=false;recordSaveMeta('lastSavedAt');render();notify("Previous local records restored.");
  }catch(e){console.error("Recovery error:",e);notify("Recovery failed; current records were not replaced.")}
 }
-function downloadDamaged(){let raw;try{raw=localStorage.getItem(KEY)}catch(e){return notify("Cannot read damaged device storage.")}if(raw===null)return notify("No damaged raw data found.");downloadText("ENAL-OS-damaged-"+localDate()+".txt",raw,"text/plain;charset=utf-8");notify("Raw data download requested; keep the file private.")}
+function downloadDamaged(){let raw;try{raw=localStorage.getItem(KEY)}catch(e){return notify("Cannot read damaged device storage.")}if(raw===null)return notify("No damaged raw data found.");downloadText("LOCK-IN-damaged-"+localDate()+".txt",raw,"text/plain;charset=utf-8");notify("Raw data download requested; keep the file private.")}
 function resetWorkspace(){
  if(storageIssue)return notify("Invalid data is protected. Export the raw data and restore a valid JSON backup.");
  if(!confirm("ERASE ALL LOCAL DATA on this browser? Export a backup first. One local recovery copy will be kept if space allows."))return;
@@ -2545,8 +2647,8 @@ function backupStatusPanel(){
 }
 function downloadBackup(){
  if(storageIssue)return downloadDamaged();
- const payload={...data,exportedAt:new Date().toISOString(),release:"6.3.5",recordCounts:snapshotCounts(data)};
- downloadText("ENAL-OS-backup-"+localDate()+".json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");recordSaveMeta('lastBackupRequestedAt');renderSaveStatus();
+ const payload={...data,exportedAt:new Date().toISOString(),release:"6.4.4",recordCounts:snapshotCounts(data)};
+ downloadText("LOCK-IN-backup-"+localDate()+".json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");recordSaveMeta('lastBackupRequestedAt');renderSaveStatus();
  notify("JSON backup download requested. Confirm the file was saved securely.");
 }
 async function restoreBackup(file){
@@ -2578,13 +2680,13 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
 })();
 
 
-/* ENAL OS v3.0 — Home command-center override */
+/* LOCK IN v3.0 — Home command-center override */
 function dashboardPage(){
  const {data,taskProgress,financeTotals,projectProgress,weekBillSummary,focusTasks,openTasks,byDate,stat,money,esc,taskRow,empty}=window.__enalOS;
  const t=taskProgress(),ft=financeTotals(),p=projectProgress(),bs=weekBillSummary(),focus=focusTasks(),open=openTasks().filter(x=>x.status!=='done').sort((a,b)=>byDate(a.due,b.due)).slice(0,4);
  const net=ft.income-ft.expense;
  return '<div class="command-page">'
- +'<section class="command-hero"><div><span class="eyebrow">ENAL OS · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-act="quick-add">⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
+ +'<section class="command-hero"><div><span class="eyebrow">LOCK IN · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-act="quick-add">⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
  +'<section class="command-metrics">'+stat('☑',t.done+'/'+t.total,'Tasks today')+stat('◷',bs.upcoming.length,'Bills next 7 days',bs.upcoming.length?'amber':'green')+stat('&#10003;',openTasks().length,'Open tasks','green')+'</section>'
  +'<div class="action-slot"></div><details class="home-brief"><summary>AI Briefing<span>Priorities, shortcuts and command history</span></summary><div class="briefing-stack"></div></details><section class="command-grid"><main class="command-main">'
  +'<section class="mission-card"><div class="mission-head"><div><span class="eyebrow">PRIMARY MISSION</span><h3>'+(focus.length?esc(focus[0].title):'Choose your next mission')+'</h3><p>'+(focus.length?'Start here. Everything else can wait.':'Your command center is ready. Add one clear task to begin.')+'</p></div><span class="status-chip active">'+(focus.length?'READY':'STANDBY')+'</span></div><div class="mission-actions">'+(focus.length?'<button class="btn btn-primary" data-act="toggle-task" data-id="'+esc(focus[0].id)+'">✓ Complete mission</button><button class="btn" data-act="edit-task" data-id="'+esc(focus[0].id)+'">Edit</button>':'<button class="btn btn-primary" data-act="new-priority">＋ Set primary mission</button>')+'<button class="btn btn-ghost" data-act="nav" data-page="focus">Open Focus Mode →</button></div></section>'
@@ -2597,7 +2699,7 @@ function dashboardPage(){
 }
 
 
-/* ENAL OS v3.4 — command launcher */
+/* LOCK IN v3.4 — command launcher */
 function openCommandLauncher(){
  const existing=document.getElementById('command-launcher');
  if(existing){existing.remove();return}
@@ -2619,8 +2721,8 @@ function openCommandLauncher(){
  const overlay=document.createElement('div');
  overlay.id='command-launcher';
  overlay.className='command-launcher-backdrop';
- overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'
-  +'<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · COMMAND LINK</span><h3>What do you want to execute?</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="LOCK IN command launcher">'
+  +'<div class="command-launcher-head"><div><span class="eyebrow">LOCK IN · COMMAND LINK</span><h3>What do you want to execute?</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
   +'<input id="command-search" class="command-search" autocomplete="off" placeholder="Search module or action..." aria-label="Search command">'
   +'<div class="command-list">'+items.map(x=>'<button class="command-item" data-command="'+esc(x[0])+'"><b>'+x[1]+'</b><span><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></span><i>→</i></button>').join('')+'</div>'
   +'<p class="command-hint">Tip: type a module name, then tap an action. <span>Local-first</span></p>'
@@ -2646,7 +2748,7 @@ function dashboardPage(){
  const t=taskProgress(),ft=financeTotals(),p=projectProgress(),bs=weekBillSummary(),focus=focusTasks(),open=openTasks().filter(x=>x.status!=='done').sort((a,b)=>byDate(a.due,b.due)).slice(0,4);
  const net=ft.income-ft.expense;
  return '<div class="command-page">'
- +'<section class="command-hero"><div><span class="eyebrow">ENAL OS · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-command-launcher>⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
+ +'<section class="command-hero"><div><span class="eyebrow">LOCK IN · AI COMMAND CENTER</span><h2>Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+', '+esc(data.settings.name||'Boss')+'.</h2><div class="command-actions"><button class="command-input" data-command-launcher>⌕ &nbsp; Commands</button><button class="btn btn-primary" data-act="new-task">＋ New task</button></div></div><div class="system-orb"><strong>SYSTEM</strong><span>ONLINE</span></div></section>'
  +'<section class="command-metrics">'+stat('☑',t.done+'/'+t.total,'Tasks today')+stat('◷',bs.upcoming.length,'Bills next 7 days',bs.upcoming.length?'amber':'green')+stat('&#10003;',openTasks().length,'Open tasks','green')+'</section>'
  +'<div class="action-slot"></div><details class="home-brief"><summary>AI Briefing<span>Priorities, shortcuts and command history</span></summary><div class="briefing-stack"></div></details><section class="command-grid"><main class="command-main">'
  +'<section class="mission-card"><div class="mission-head"><div><span class="eyebrow">PRIMARY MISSION</span><h3>'+(focus.length?esc(focus[0].title):'Choose your next mission')+'</h3><p>'+(focus.length?'Start here. Everything else can wait.':'Your command center is ready. Add one clear task to begin.')+'</p></div><span class="status-chip active">'+(focus.length?'READY':'STANDBY')+'</span></div><div class="mission-actions">'+(focus.length?'<button class="btn btn-primary" data-act="toggle-task" data-id="'+esc(focus[0].id)+'">✓ Complete mission</button><button class="btn" data-act="edit-task" data-id="'+esc(focus[0].id)+'">Edit</button>':'<button class="btn btn-primary" data-act="new-priority">＋ Set primary mission</button>')+'<button class="btn btn-ghost" data-act="nav" data-page="focus">Open Focus Mode →</button></div></section>'
@@ -2661,14 +2763,14 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-command-launche
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
 
 
-/* ENAL OS v3.5 — executable command system */
+/* LOCK IN v3.5 — executable command system */
 function runEnalCommand(raw){
  const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+$/,'').replace(/\\s+/g,' ');
  if(!q)return false;
  const aliases={
   home:'dashboard',dashboard:'dashboard',today:'dashboard','go home':'dashboard','show home':'dashboard',
   focus:'focus','focus mode':'focus','start focus':'focus',
-  tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks','todo':'tasks','open tasks':'tasks','show tasks':'tasks',
+  habits:'habits',habit:'habits','open habits':'habits',planner:'tasks',tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks','todo':'tasks','open tasks':'tasks','show tasks':'tasks',
   finance:'finance',finances:'finance',money:'finance','open finance':'finance','open finances':'finance',bills:'finance',
   insights:'insights',insight:'insights',weekly:'weekly','weekly review':'weekly',review:'weekly',
   savings:'savings','savings goals':'savings',ideas:'ideas','idea vault':'ideas',
@@ -2694,8 +2796,8 @@ function openCommandLauncher(){
   ['ideas','✦','Idea Vault','Capture and review ideas'],['calendar','▦','Calendar','Open your schedule'],['journal','📓','Journal','Write or review entries'],['motivation','🌄','Motivation','Open motivation board'],['settings','⚙','Settings','Backup and system controls']
  ];
  const overlay=document.createElement('div');overlay.id='command-launcher';overlay.className='command-launcher-backdrop';
- overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'
-  +'<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · COMMAND LINK</span><h3>Execute a command</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="LOCK IN command launcher">'
+  +'<div class="command-launcher-head"><div><span class="eyebrow">LOCK IN · COMMAND LINK</span><h3>Execute a command</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'
   +'<input id="command-search" class="command-search" autocomplete="off" placeholder="Try: today · focus · tasks · finance · new task" aria-label="Command input">'
   +'<div class="command-quick"><button class="btn btn-small" data-quick-command="today">Today</button><button class="btn btn-small" data-quick-command="focus">Focus</button><button class="btn btn-small" data-quick-command="tasks">Tasks</button><button class="btn btn-small" data-quick-command="finance">Finance</button><button class="btn btn-small" data-quick-command="new task">New task</button></div>'
   +'<div class="command-feedback" id="command-feedback" aria-live="polite">Type a command or choose an action.</div>'
@@ -2718,7 +2820,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-command-launche
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
 
 
-/* ENAL OS v3.6 — intent layer */
+/* LOCK IN v3.6 — intent layer */
 function enalIntent(raw){
  const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+/g,'').replace(/\\s+/g,' ');
  if(!q)return null;
@@ -2743,7 +2845,7 @@ function enalIntent(raw){
 function runEnalCommand(raw){
  const q=String(raw||'').trim().toLowerCase().replace(/[!?.,]+$/,'').replace(/\\s+/g,' ');
  if(!q)return false;
- const aliases={home:'dashboard',dashboard:'dashboard',today:'dashboard','go home':'dashboard','show home':'dashboard',focus:'focus','focus mode':'focus',tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks',todo:'tasks',finance:'finance',finances:'finance',money:'finance',bills:'finance',insights:'insights',weekly:'weekly','weekly review':'weekly',review:'weekly',savings:'savings',ideas:'ideas','idea vault':'ideas',calendar:'calendar',journal:'journal',motivation:'motivation',settings:'settings',backup:'settings'};
+ const aliases={home:'dashboard',dashboard:'dashboard',today:'dashboard','go home':'dashboard','show home':'dashboard',focus:'focus','focus mode':'focus',habits:'habits',habit:'habits','open habits':'habits',planner:'tasks',tasks:'tasks',task:'tasks',checklist:'tasks','to do':'tasks',todo:'tasks',finance:'finance',finances:'finance',money:'finance',bills:'finance',insights:'insights',weekly:'weekly','weekly review':'weekly',review:'weekly',savings:'savings',ideas:'ideas','idea vault':'ideas',calendar:'calendar',journal:'journal',motivation:'motivation',settings:'settings',backup:'settings'};
  const direct=aliases[q],cleaned=q.replace(/^(open|show|go to|go|view|launch|start)\\s+/,'');
  const target=direct||aliases[cleaned]||enalIntent(q)?.action;
  if(target==='new-task'){window.__enalOS?.newTask?.();return true}
@@ -2757,8 +2859,8 @@ function openCommandLauncher(){
  const {esc}=window.__enalOS;
  const items=[['new-task','＋','New mission','Create a task for today'],['focus','🎯','Focus Mode','Open your priority workspace'],['tasks','☑','Checklist','Review active tasks'],['finance','₱','Finances','Open money and bills'],['insights','▤','Insights','Review trends and numbers'],['weekly','◷','Weekly Review','Plan the next week'],['savings','◎','Savings','Track savings goals'],['ideas','✦','Idea Vault','Capture and review ideas'],['calendar','▦','Calendar','Open your schedule'],['journal','📓','Journal','Write or review entries'],['motivation','🌄','Motivation','Open motivation board'],['settings','⚙','Settings','Backup and system controls']];
  const overlay=document.createElement('div');overlay.id='command-launcher';overlay.className='command-launcher-backdrop';
- overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="ENAL OS command launcher">'+
- '<div class="command-launcher-head"><div><span class="eyebrow">ENAL OS · AI COMMAND LINK</span><h3>Tell ENAL OS what you need</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'+
+ overlay.innerHTML='<section class="command-launcher" role="dialog" aria-modal="true" aria-label="LOCK IN command launcher">'+
+ '<div class="command-launcher-head"><div><span class="eyebrow">LOCK IN · AI COMMAND LINK</span><h3>Tell LOCK IN what you need</h3></div><button class="btn btn-small" data-command-close>ESC</button></div>'+
  '<input id="command-search" class="command-search" autocomplete="off" placeholder="Try: what should I do today?" aria-label="Command input">'+
  '<div class="command-quick"><button class="btn btn-small" data-quick-command="today">Today</button><button class="btn btn-small" data-quick-command="focus">Focus</button><button class="btn btn-small" data-quick-command="tasks">Tasks</button><button class="btn btn-small" data-quick-command="finance">Finance</button><button class="btn btn-small" data-quick-command="new task">New task</button></div>'+
  '<div class="command-feedback" id="command-feedback" aria-live="polite">Ready for your command.</div>'+
@@ -2776,7 +2878,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-command-launche
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandLauncher()}});
 
 
-/* ENAL OS v3.7 — command center intelligence */
+/* LOCK IN v3.7 — command center intelligence */
 function enalPrioritySnapshot(){
  const api=window.__enalOS; if(!api||!api.data)return {headline:'System ready',items:[]};
  const {data,openTasks,weekBillSummary,projectProgress}=api;
@@ -2810,7 +2912,7 @@ const __enalDashboardBase=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardBase();setTimeout(commandCenterIntelligence,0);return html};
 
 
-/* ENAL OS v3.8 — daily mission engine */
+/* LOCK IN v3.8 — daily mission engine */
 function enalDailyMission(){
  const api=window.__enalOS;if(!api||!api.data)return null;
  const {data,openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[];
@@ -2833,7 +2935,7 @@ const __enalDashboardV38Base=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardV38Base();setTimeout(dailyMissionCard,0);return html};
 
 
-/* ENAL OS v3.9 — AI execution mode */
+/* LOCK IN v3.9 — AI execution mode */
 function openExecutionMode(){
  const api=window.__enalOS;if(!api||!api.data)return;
  const {data,openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[];const today=new Date().toISOString().slice(0,10);
@@ -2842,7 +2944,7 @@ function openExecutionMode(){
  const desc=task?(task.notes||task.description||'Execute this task without switching context.'):'Choose one meaningful outcome and work on it without distractions.';
  const id='execution-mode';document.getElementById(id)?.remove();
  const el=document.createElement('div');el.id=id;el.className='execution-backdrop';
- el.innerHTML='<section class="execution-panel" role="dialog" aria-modal="true"><button class="execution-close" data-exec-close aria-label="Close">×</button><span class="eyebrow">ENAL OS · EXECUTION MODE</span><div class="execution-status"><span class="execution-dot"></span><span>FOCUS CHANNEL ACTIVE</span></div><h2>'+api.esc(title)+'</h2><p class="execution-desc">'+api.esc(desc)+'</p><div class="execution-clock" id="execution-clock">25:00</div><div class="execution-actions"><button class="btn btn-primary" id="execution-start">START FOCUS</button><button class="btn btn-ghost" data-exec-close>EXIT</button></div><div class="execution-tip">One task. One block. No context switching.</div></section>';
+ el.innerHTML='<section class="execution-panel" role="dialog" aria-modal="true"><button class="execution-close" data-exec-close aria-label="Close">×</button><span class="eyebrow">LOCK IN · EXECUTION MODE</span><div class="execution-status"><span class="execution-dot"></span><span>FOCUS CHANNEL ACTIVE</span></div><h2>'+api.esc(title)+'</h2><p class="execution-desc">'+api.esc(desc)+'</p><div class="execution-clock" id="execution-clock">25:00</div><div class="execution-actions"><button class="btn btn-primary" id="execution-start">START FOCUS</button><button class="btn btn-ghost" data-exec-close>EXIT</button></div><div class="execution-tip">One task. One block. No context switching.</div></section>';
  document.body.appendChild(el);
  let timer=null,seconds=1500,running=false;
  const clock=el.querySelector('#execution-clock'),start=el.querySelector('#execution-start');
@@ -2856,12 +2958,12 @@ function runEnalCommandV39(raw){
 }
 
 
-/* ENAL OS v3.9 — wire mission execution */
+/* LOCK IN v3.9 — wire mission execution */
 const __enalDailyMissionV39Base=dashboardPage;
 dashboardPage=function(){const html=__enalDailyMissionV39Base();setTimeout(()=>{document.querySelectorAll('[data-mission-command]').forEach(b=>{b.onclick=()=>{if(b.dataset.missionCommand==='focus')openExecutionMode();else runEnalCommand(b.dataset.missionCommand)}})},0);return html};
 
 
-/* ENAL OS v4.0 — mission completion loop */
+/* LOCK IN v4.0 — mission completion loop */
 function missionCompletionLoop(){
  const el=document.getElementById('execution-mode');if(!el)return;
  const old=el.querySelector('.execution-panel');if(!old)return;
@@ -2882,7 +2984,7 @@ const __enalOpenExecutionV40=openExecutionMode;
 openExecutionMode=function(){__enalOpenExecutionV40();const el=document.getElementById('execution-mode');if(!el)return;const start=el.querySelector('#execution-start');if(start){const panel=el.querySelector('.execution-panel');let done=false;const watch=()=>{const c=el.querySelector('#execution-clock');if(c&&c.textContent==='00:00'&&!done){done=true;missionCompletionLoop()}};const observer=new MutationObserver(watch);observer.observe(el,{subtree:true,childList:true,characterData:true});el.querySelectorAll('[data-exec-close]').forEach(b=>b.addEventListener('click',()=>observer.disconnect(),{once:true}))}};
 
 
-/* ENAL OS v4.1 — smart daily reset */
+/* LOCK IN v4.1 — smart daily reset */
 function enalDayState(){
  const api=window.__enalOS;if(!api||!api.data)return {today:[],overdue:[],stale:[]};
  const {openTasks}=api,tasks=typeof openTasks==='function'?openTasks():[],today=new Date().toISOString().slice(0,10);
@@ -2901,7 +3003,7 @@ const __enalDashboardV41Base=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardV41Base();setTimeout(smartDailyReset,0);return html};
 
 
-/* ENAL OS v4.2 — decision assist */
+/* LOCK IN v4.2 — decision assist */
 function openDecisionAssist(){
  const api=window.__enalOS;if(!api||!api.data)return;const {openTasks}=api;const tasks=typeof openTasks==='function'?openTasks():[],today=new Date().toISOString().slice(0,10);const stale=tasks.filter(t=>t&&t.due&&t.due<today);if(!stale.length){runEnalCommand('tasks');return}
  const item=stale[0],title=item.title||item.name||'Unfinished task';document.getElementById('decision-assist')?.remove();
@@ -2913,7 +3015,7 @@ function openDecisionAssist(){
 const __enalDashboardV42Base=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardV42Base();setTimeout(()=>{const b=document.querySelector('[data-reset-action]');if(b)b.onclick=openDecisionAssist},0);return html};
 
-/* ENAL OS v4.3 — local command memory */
+/* LOCK IN v4.3 — local command memory */
 function enalMemoryData(){
  const api=window.__enalOS;if(!api||!api.data)return null;
  const mem=api.data.settings.enalMemory&&typeof api.data.settings.enalMemory==='object'?api.data.settings.enalMemory:{};
@@ -2946,14 +3048,14 @@ function commandCenterMemory(){
  const pattern=top.length?top.map(([k,v])=>labels[k]+' ×'+v).join(' · '):'No command pattern yet';
  const last=mem.lastCommand?esc(mem.lastCommand):'No command recorded yet';
  const el=document.createElement('section');el.id='command-memory';el.className='command-memory';
- el.innerHTML='<div class="memory-head"><div><span class="eyebrow">COMMAND CENTER MEMORY</span><h3>ENAL OS is learning your workflow</h3><p>Local-only memory from commands you choose to run. Nothing is sent anywhere.</p></div><span class="memory-chip">LOCAL</span></div><div class="memory-grid"><div><span class="eyebrow">MOST USED</span><strong>'+esc(pattern)+'</strong></div><div><span class="eyebrow">LAST COMMAND</span><strong>'+last+'</strong></div><div><span class="eyebrow">MEMORY WINDOW</span><strong>'+mem.commands.length+' command'+(mem.commands.length===1?'':'s')+'</strong></div></div>';
+ el.innerHTML='<div class="memory-head"><div><span class="eyebrow">COMMAND CENTER MEMORY</span><h3>LOCK IN is learning your workflow</h3><p>Local-only memory from commands you choose to run. Nothing is sent anywhere.</p></div><span class="memory-chip">LOCAL</span></div><div class="memory-grid"><div><span class="eyebrow">MOST USED</span><strong>'+esc(pattern)+'</strong></div><div><span class="eyebrow">LAST COMMAND</span><strong>'+last+'</strong></div><div><span class="eyebrow">MEMORY WINDOW</span><strong>'+mem.commands.length+' command'+(mem.commands.length===1?'':'s')+'</strong></div></div>';
  const anchor=document.getElementById('daily-reset')||document.getElementById('daily-mission')||document.getElementById('command-intelligence');
  if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
 }
 const __enalDashboardV43Base=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardV43Base();setTimeout(commandCenterMemory,0);return html};
 
-/* ENAL OS v4.4 — adaptive command deck */
+/* LOCK IN v4.4 — adaptive command deck */
 function adaptiveCommandDeck(){
  const host=document.querySelector('.briefing-stack');if(!host)return;
  document.getElementById('adaptive-command-deck')?.remove();
@@ -2963,7 +3065,7 @@ function adaptiveCommandDeck(){
  let ranked=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
  if(!ranked.length)ranked=['tasks','finance','focus','new-task'];
  const el=document.createElement('section');el.id='adaptive-command-deck';el.className='adaptive-command-deck';
- el.innerHTML='<div class="adaptive-head"><div><span class="eyebrow">ADAPTIVE CONTROL DECK</span><h3>Your frequent actions</h3><p>Shortcuts adjust as you use ENAL OS.</p></div><span class="adaptive-live">PERSONALIZED</span></div><div class="adaptive-actions">'+ranked.map(k=>'<button class="adaptive-action" data-adaptive-command="'+k+'"><b>'+labels[k][0]+'</b><span>'+labels[k][1]+'</span>'+(counts[k]?'<small>'+counts[k]+' uses</small>':'<small>Suggested</small>')+'</button>').join('')+'</div>';
+ el.innerHTML='<div class="adaptive-head"><div><span class="eyebrow">ADAPTIVE CONTROL DECK</span><h3>Your frequent actions</h3><p>Shortcuts adjust as you use LOCK IN.</p></div><span class="adaptive-live">PERSONALIZED</span></div><div class="adaptive-actions">'+ranked.map(k=>'<button class="adaptive-action" data-adaptive-command="'+k+'"><b>'+labels[k][0]+'</b><span>'+labels[k][1]+'</span>'+(counts[k]?'<small>'+counts[k]+' uses</small>':'<small>Suggested</small>')+'</button>').join('')+'</div>';
  const anchor=document.getElementById('command-memory')||document.getElementById('daily-reset')||document.getElementById('daily-mission');
  if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
  el.addEventListener('click',e=>{const b=e.target.closest('[data-adaptive-command]');if(b)runEnalCommand(b.dataset.adaptiveCommand)});
@@ -2972,7 +3074,7 @@ const __enalDashboardV44Base=dashboardPage;
 dashboardPage=function(){const html=__enalDashboardV44Base();setTimeout(adaptiveCommandDeck,0);return html};
 
 
-/* ENAL OS v4.5 — accurate daily briefing + decision persistence */
+/* LOCK IN v4.5 — accurate daily briefing + decision persistence */
 function enalLocalToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function enalBriefSnapshot(){
  const api=window.__enalOS;if(!api||!api.data)return null;
@@ -2999,7 +3101,7 @@ function dailyBriefingCard(){
  document.getElementById('daily-briefing')?.remove();const s=enalBriefSnapshot();if(!s)return;
  const api=window.__enalOS,esc=api.esc;
  const el=document.createElement('section');el.id='daily-briefing';el.className='daily-briefing';
- el.innerHTML='<div class="briefing-head"><div><span class="eyebrow">ENAL OS · DAILY BRIEFING</span><h3>'+esc(s.headline)+'</h3><p>'+esc(s.detail)+'</p></div><span class="briefing-date">'+esc(new Date(s.today+'T12:00:00').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'}))+'</span></div><div class="briefing-stats"><button data-brief-go="tasks"><strong>'+s.overdue+'</strong><span>Overdue tasks</span></button><button data-brief-go="tasks"><strong>'+s.dueToday+'</strong><span>Due today</span></button><button data-brief-go="finance"><strong>'+s.upcomingBills+'</strong><span>Bills next 7 days</span></button></div><div class="briefing-foot"><span>Transaction logs only &middot; monthly net: <strong>'+esc(api.money(s.net))+'</strong></span><span>Based on saved local records · not bank balances</span></div>';
+ el.innerHTML='<div class="briefing-head"><div><span class="eyebrow">LOCK IN · DAILY BRIEFING</span><h3>'+esc(s.headline)+'</h3><p>'+esc(s.detail)+'</p></div><span class="briefing-date">'+esc(new Date(s.today+'T12:00:00').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'}))+'</span></div><div class="briefing-stats"><button data-brief-go="tasks"><strong>'+s.overdue+'</strong><span>Overdue tasks</span></button><button data-brief-go="tasks"><strong>'+s.dueToday+'</strong><span>Due today</span></button><button data-brief-go="finance"><strong>'+s.upcomingBills+'</strong><span>Bills next 7 days</span></button></div><div class="briefing-foot"><span>Transaction logs only &middot; monthly net: <strong>'+esc(api.money(s.net))+'</strong></span><span>Based on saved local records · not bank balances</span></div>';
  const anchor=document.getElementById('adaptive-command-deck')||document.getElementById('command-memory')||document.getElementById('daily-reset')||document.getElementById('daily-mission');
  if(anchor&&anchor.parentElement===host)host.insertBefore(el,anchor);else host.prepend(el);
  el.addEventListener('click',e=>{const b=e.target.closest('[data-brief-go]');if(b)runEnalCommand(b.dataset.briefGo)});
@@ -3046,7 +3148,7 @@ missionCompletionLoop=function(){
 /* v4.5 integration: connect enhanced Home renderer to the app's private render loop */
 if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
 
-/* ENAL OS v4.9 — Command Center Intelligence 2.0 */
+/* LOCK IN v4.9 — Command Center Intelligence 2.0 */
 function enalIntelligence2(){
  const api=window.__enalOS;if(!api||!api.data)return null;
  const data=api.data,today=enalLocalToday(),tasks=Array.isArray(data.tasks)?data.tasks:[],open=tasks.filter(t=>t&&t.status!=='done');
@@ -3082,7 +3184,7 @@ dashboardPage=function(){const html=__enalDashboardV49Base();setTimeout(intellig
 if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
 
 
-/* ENAL OS v5.0 — Action Engine */
+/* LOCK IN v5.0 — Action Engine */
 function enalActionPlan(){
  const s=typeof enalIntelligence2==='function'?enalIntelligence2():null;
  if(!s)return null;
@@ -3113,13 +3215,13 @@ function openActionEngine(){
  const el=document.createElement('div');el.id='action-engine';el.className='execution-backdrop';
  el.innerHTML='<section class="execution-panel action-engine-panel" role="dialog" aria-modal="true">'+
  '<button class="execution-close" data-action-close aria-label="Close">×</button>'+
- '<span class="eyebrow">ENAL OS · ACTION ENGINE</span>'+
+ '<span class="eyebrow">LOCK IN · ACTION ENGINE</span>'+
  '<div class="execution-status"><span class="execution-dot"></span><span>PLAN READY · '+plan.steps.length+' STEPS</span></div>'+
  '<h2>'+window.__enalOS.esc(plan.headline)+'</h2>'+
  '<p class="execution-desc">'+window.__enalOS.esc(plan.reason)+'</p>'+
  '<div class="action-plan">'+plan.steps.map((x,i)=>'<div class="action-step" data-step-index="'+i+'"><span>'+(i+1)+'</span><div><strong>'+window.__enalOS.esc(x.label)+'</strong><small>'+window.__enalOS.esc(x.desc)+'</small></div></div>').join('')+'</div>'+
  '<button class="btn btn-primary action-engine-run" data-action-run>EXECUTE STEP 1 →</button>'+
- '<div class="execution-tip">ENAL OS executes one safe step at a time. Your saved records are not changed automatically.</div>'+
+ '<div class="execution-tip">LOCK IN executes one safe step at a time. Your saved records are not changed automatically.</div>'+
  '</section>';
  document.body.appendChild(el);
  let current=0;
@@ -3171,7 +3273,7 @@ runEnalCommand=function(raw){
 if(window.__enalOS?.setDashboard&&typeof window.dashboardPage==='function')window.__enalOS.setDashboard(window.dashboardPage);
 
 
-/* ENAL OS v5.1 — Autonomous Workflow Loop */
+/* LOCK IN v5.1 — Autonomous Workflow Loop */
 function enalWorkflowState(){
  const api=window.__enalOS;if(!api||!api.data)return null;
  const tasks=Array.isArray(api.data.tasks)?api.data.tasks:[];
@@ -3186,7 +3288,7 @@ function updateActionEngineAfterStep(message){
  const status=el.querySelector('.execution-status span:last-child');
  if(status)status.textContent=message||'STEP COMPLETE · REASSESSING';
  const tip=el.querySelector('.execution-tip');
- if(tip)tip.textContent='ENAL OS is ready for the next safe step. Saved records remain under your control.';
+ if(tip)tip.textContent='LOCK IN is ready for the next safe step. Saved records remain under your control.';
 }
 const __enalMissionV51Base=missionCompletionLoop;
 missionCompletionLoop=function(){
@@ -3336,21 +3438,21 @@ window.addEventListener('va-updated',refresh)
 
 ;(function layout549(){
  const os=window.__enalOS,base=dashboardPage;
- const widgets={slider:['Motivation photos','#slider585'],faith:['Pinned Bible verse','#faith-home587'],life:['Life & habits','#life-home581'],overview:['Productivity overview','#overview570'],top:['Top 3 priorities','.top557'],daily:['Daily missions','#daily54'],grab:['Daily balances','.shift-pulse:not(#daily54)'],habits:['Daily routines','.habits558'],metrics:['Tasks and bills','.command-metrics'],action:['Recommended action','.action-slot'],brief:['AI briefing','.home-brief'],queue:['Task queue and shortcuts','.command-grid']};
- function defaults(){return Object.keys(widgets).map(key=>({key,show:true}))}
+ const widgets={faith:['Pinned Bible verse','#faith-home587'],life:['Life & habits','#life-home581'],overview:['Daily progress','#overview570'],top:['Top 3 priorities','.top557'],daily:['Daily missions','#daily54'],grab:['Daily balances','.shift-pulse:not(#daily54)'],habits:['Daily routines','.habits558'],metrics:['Tasks and bills','.command-metrics'],action:['Recommended action','.action-slot'],brief:['AI briefing','.home-brief'],queue:['Task queue and shortcuts','.command-grid']};
+ function defaults(){return ['overview','top',...Object.keys(widgets).filter(k=>k!=='overview'&&k!=='top')].map(key=>({key,show:true}))}
  function current(){
  const saved=os.data.settings.home549;
  if(!Array.isArray(saved))return defaults();
  const seen=new Set(),out=[];
  for(const x of [...saved,...defaults()])if(x&&Object.hasOwn(widgets,x.key)&&!seen.has(x.key)){seen.add(x.key);out.push({key:x.key,show:x.show!==false})}
- if(!saved.some(x=>x?.key==="top"))out.unshift(...out.splice(out.findIndex(x=>x.key==="top"),1));if(!saved.some(x=>x?.key==="overview"))out.unshift(...out.splice(out.findIndex(x=>x.key==="overview"),1));if(!saved.some(x=>x?.key==="slider"))out.unshift(...out.splice(out.findIndex(x=>x.key==="slider"),1));if(!saved.some(x=>x?.key==="faith")){const item=out.splice(out.findIndex(x=>x.key==="faith"),1)[0];out.splice(out.findIndex(x=>x.key==="slider")+1,0,item)}if(!saved.some(x=>x?.key==="life")){const item=out.splice(out.findIndex(x=>x.key==="life"),1)[0];out.splice(out.findIndex(x=>x.key==="faith")+1,0,item)}return out
+ if(!saved.some(x=>x?.key==="top"))out.unshift(...out.splice(out.findIndex(x=>x.key==="top"),1));if(!saved.some(x=>x?.key==="overview"))out.unshift(...out.splice(out.findIndex(x=>x.key==="overview"),1));if(!saved.some(x=>x?.key==="faith")){const item=out.splice(out.findIndex(x=>x.key==="faith"),1)[0];out.splice(out.findIndex(x=>x.key==="top")+1,0,item)}if(!saved.some(x=>x?.key==="life")){const item=out.splice(out.findIndex(x=>x.key==="life"),1)[0];out.splice(out.findIndex(x=>x.key==="faith")+1,0,item)}return out
  }
  dashboardPage=function(){
  const temp=document.createElement('template');temp.innerHTML=base();const home=temp.content.querySelector('.command-page');
  if(!home)return temp.innerHTML;
  const footer=home.querySelector('.command-footer');
  const expanded=os.data.settings.homeExpanded571===true;home.classList.toggle('simple571',!expanded);
- home.insertAdjacentHTML("beforeend",os.slider585()+os.faithHome587()+os.lifeHome581()+os.dashboard570()+os.panel557()+os.habits558());const items=current();
+ home.insertAdjacentHTML("beforeend",os.faithHome587()+os.lifeHome581()+os.dashboard570()+os.panel557()+os.habits558());const items=current();
  for(const {key,show} of items){
  const el=home.querySelector(':scope > '+widgets[key][1]);if(!el)continue;
  home.insertBefore(el,footer);if(!show)home.classList.add('hide549-'+key)

@@ -1,21 +1,21 @@
 {
-  "name": "ENAL OS - Personal Command Center",
-  "short_name": "ENAL OS",
+  "name": "LOCK IN - Personal Command Center",
+  "short_name": "LOCK IN",
   "description": "Private planner, balances, habits, Bible space, vision board and personal growth.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#000000",
-  "theme_color": "#1c1c1e",
+  "theme_color": "#101416",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "./icons/lock-in-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "./icons/lock-in-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

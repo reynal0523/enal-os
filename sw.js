@@ -1,7 +1,7 @@
-const CACHE='enal-os-app-shell-v6.3.5-20261217';
-const VERSION='6.3.5';
+const CACHE='enal-os-app-shell-v6.4.4-20261217';
+const VERSION='6.4.4';
 const PREFIX='enal-os-app-shell-';
-const ASSETS=['./index.html','./styles.css','./app.js','./app.js?v='+VERSION,'./styles.css?v='+VERSION,'./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const ASSETS=['./index.html','./styles.css','./app.js','./app.js?v='+VERSION,'./styles.css?v='+VERSION,'./manifest.webmanifest','./icons/lock-in-192.png','./icons/lock-in-512.png'];
 const scope=new URL(self.registration.scope);
 const shell=new URL('index.html',scope).href;
 const urls=new Set(ASSETS.map(x=>new URL(x,scope).href));
