@@ -1,5 +1,5 @@
-const CACHE='enal-os-app-shell-v6.4.4-20261217';
-const VERSION='6.4.4';
+const CACHE='enal-os-app-shell-v6.4.9-20261217';
+const VERSION='6.4.9';
 const PREFIX='enal-os-app-shell-';
 const ASSETS=['./index.html','./styles.css','./app.js','./app.js?v='+VERSION,'./styles.css?v='+VERSION,'./manifest.webmanifest','./icons/lock-in-192.png','./icons/lock-in-512.png'];
 const scope=new URL(self.registration.scope);
