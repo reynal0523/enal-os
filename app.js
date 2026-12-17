@@ -1,4 +1,4 @@
-/* ENAL_RELEASE:6.2.5 */
+/* ENAL_RELEASE:6.3.0 */
 (()=>{
 'use strict';
 const KEY='enal_os_v1_data';
@@ -1541,8 +1541,59 @@ document.addEventListener('click',e=>{
  if(filter556!==item.project)filter556='';
  taskFilter='today';query610='';focus616=false;render();notify('Added to My Day')
 });
+function voice627(){
+ const supported=window.isSecureContext&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+ return '<details id="voice627"><summary>Voice</summary>'+(supported?'<small>Try: Workout araw-araw ng alas sais ng umaga. Use while parked. Your browser may send audio to its speech service. Internet may be needed.</small><div><select aria-label="Speech language"><option value="fil-PH">Filipino</option><option value="en-PH">English</option></select><button class="btn" type="button" data-mic627>Start dictation</button></div><small role="status"></small>':'<small>Voice unavailable here. Try your keyboard microphone or type instead.</small>')+'</details>'
+}
+let cancel627=null;
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-mic627]');if(!button)return;
+ if(cancel627){cancel627();return}
+ const panel=button.closest('details'),field=button.form.elements.title,status=panel.querySelector('[role=status]');
+ let rec,timer,finished=false;
+ function finish(message){
+ if(finished)return;
+ finished=true;cancel627=null;clearTimeout(timer);observer.disconnect();
+ panel.removeEventListener('toggle',fold);button.textContent='Start dictation';status.textContent=message;
+ try{rec?.abort()}catch{}
+ }
+ function fold(){if(!panel.open)finish('Cancelled.')}
+ const observer=new MutationObserver(()=>{if(!panel.isConnected)finish('Cancelled.')});
+ observer.observe(document.body,{childList:true,subtree:true});
+ cancel627=()=>finish('Cancelled.');panel.addEventListener('toggle',fold);
+ try{
+ rec=new (window.SpeechRecognition||window.webkitSpeechRecognition)();
+ rec.lang=panel.querySelector('select').value;rec.continuous=false;rec.interimResults=false;
+ rec.onresult=event=>{
+ if(finished||!field.isConnected||!panel.open)return;
+ const text=event.results[0][0].transcript.trim();
+ if(!text)return finish('No speech detected. Try again.');
+ const next=[field.value.trim(),text].filter(Boolean).join(' ');
+ if(next.length>field.maxLength)return finish('Too long. Try a shorter phrase. Your draft is unchanged.');
+ field.value=next;field.dispatchEvent(new Event('input',{bubbles:true}));
+ finish('Check the title and date, then tap Add.')
+ };
+ rec.onerror=e=>finish(({'not-allowed':'Microphone access denied.','network':'Speech service unavailable.','language-not-supported':'Try another language.','no-speech':'No speech detected.'})[e.error]||'Dictation unavailable. Try typing.');
+ rec.onend=()=>finish('No speech detected. Try again.');
+ button.textContent='Cancel';status.textContent='Waiting for microphone...';
+ rec.onstart=()=>{if(!finished)status.textContent='Listening...'};
+ timer=setTimeout(()=>finish('Timed out. Tap Start to retry.'),30000);rec.start()
+ }catch{finish('Dictation unavailable. Try typing.')}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel627?.()});
+window.addEventListener('pagehide',()=>cancel627?.());
 function tasksPage(){
  restore623();
+ if(active612&&!selected612())active612='';
+ if(stamp623&&draft555.title.trim()){
+ try{
+ const stored=JSON.parse(stamp623);
+ if(stored.list!==active612&&localStorage.getItem(key623)===stamp623){
+ const updated=JSON.stringify({...stored,list:active612});
+ localStorage.setItem(key623,updated);stamp623=updated
+ }
+ }catch{notify('Could not save the draft list. Check it before adding.')}
+ }
  const today=localDate(),missions=data.settings.missionDays?.[today]||[];
  const tabs=[['today','My Day'],['important','Important'],['planned','Planned'],['open','All tasks']];
  const schedule=missions.length?`<section class="card sched555"><h3>Today's schedule</h3>${missions.map((m,i)=>`<label><input class="check" type="checkbox" data-m555="${i}" data-date555="${today}" ${m.done?'checked':''}><time>${esc(m.time)}</time><span>${esc(m.title)}</span></label>`).join('')}</section>`:'';
@@ -1550,8 +1601,8 @@ function tasksPage(){
  return `<div id="todo555" class="simple610">
  <div class="views610">${tabs.map(([k,v])=>`<button data-act="task-filter" data-value="${k}" aria-pressed="${taskFilter===k||k==='open'&&taskFilter==='all'}">${v}</button>`).join('')}<button type="button" data-add618 aria-label="Quick add task">+</button></div>
  <div class="head610"><div><small>${esc(parseDate(today).toLocaleDateString('en-PH',{weekday:'long',month:'short',day:'numeric'}))}</small><h2>${tabs.find(x=>x[0]===taskFilter)?.[1]||esc(taskFilter==='attention'?'Needs attention':taskFilter[0].toUpperCase()+taskFilter.slice(1))}</h2></div><div class="act611"><button class="btn btn-small" data-suggest611>Suggestions</button><button class="btn btn-small" data-act="new-task" aria-label="New task with details">+</button></div></div>
- <div id="network622" role="status" ${navigator.onLine?"hidden":""}>Offline &middot; This device only</div>${restored623?'<div id="restored623" class="small">Draft restored. Check the date and list. <button type="button" class="btn btn-small" data-discard623>Discard</button></div>':""}<form id="quick555"><input required maxlength="140" autocomplete="off" name="title" aria-label="Task title" value="${esc(draft555.title)}" placeholder="${active612?esc('Add to '+selected612().name):'Task, e.g. Workout bukas 6am'}"><button class="btn btn-primary" type="submit">Add</button>
- <div id="preview613" aria-live="polite">${preview613(draft555.title,when,draft555.off613)}</div><details><summary>Options</summary><div class="options610"><select name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||'personal')}</select><select name="when" aria-label="Due date">${[['0','Today'],['1','Tomorrow'],['','No deadline']].map(x=>option(...x,when)).join('')}</select><select name="repeat" aria-label="Repeat task">${menu615(draft555.repeat)}</select><label><input type="checkbox" name="priority" ${draft555.high||(!draft555.title&&taskFilter==='important')?'checked':''}> Important</label></div></details></form>
+ <div id="network622" role="status" ${navigator.onLine?"hidden":""}>Offline &middot; This device only</div>${restored623?'<div id="restored623" class="small">Draft restored. Check the date and list. <button type="button" class="btn btn-small" data-discard623>Discard</button></div>':""}<form id="quick555">${active612?'<small class="target626">Add to '+esc(selected612().name)+'</small>':''}<input required maxlength="140" autocomplete="off" name="title" aria-label="Task title" value="${esc(draft555.title)}" placeholder="${active612?esc('Add to '+selected612().name):'Task, e.g. Workout bukas 6am'}"><button class="btn btn-primary" type="submit">Add</button>
+ ${voice627()}<div id="preview613" aria-live="polite">${preview613(draft555.title,when,draft555.off613)}</div><details><summary>Options</summary><div class="options610"><select name="project" aria-label="Task category">${catMenu556(draft555.project||filter556||'personal')}</select><select name="when" aria-label="Due date">${[['0','Today'],['1','Tomorrow'],['','No deadline']].map(x=>option(...x,when)).join('')}</select><select name="repeat" aria-label="Repeat task">${menu615(draft555.repeat)}</select><label><input type="checkbox" name="priority" ${draft555.high||(!draft555.title&&taskFilter==='important')?'checked':''}> Important</label></div></details></form>
  ${panel624()}<details class="filters618" ${active612||query610||filter556?"open":""}><summary>Search &amp; lists${filter556?" &middot; "+esc(catLabel556(filter556)):""}${active612?" &middot; "+esc(selected612().name):""}</summary>${menu612()}<div class="find610"><select id="cat556" aria-label="Filter category"><option value="">All categories</option>${catMenu556(filter556)}</select><input type="search" id="search610" aria-label="Search all task lists" placeholder="Search tasks" value="${esc(query610)}"></div><label class="sort619">Sort by<select class="field" id="sort619">${option("smart","Smart",sort619)}${option("date","Due date",sort619)}</select></label></details>
  <div id="task-results">${list610()}</div>
  ${review621()}<details class="tools610" ${tools610?'open':''}><summary>Planning tools</summary>${sectionLinks(true)}${panel557()}${schedule}${habits558()}${morning564()}${tomorrow562()}${endDay563()}</details></div>`
@@ -1565,7 +1616,7 @@ function wire555(){
  const f=new FormData(e.target),raw=f.get('title').trim(),smart=draft555.off613?null:parse613(raw,f.get('when')),title=smart?.title||raw,when=smart?.when??f.get('when');
  if(!title)return notify('Enter a task title.');
  const due=when===''?'':shiftDays(localDate(),Number(when));
- if(!due&&f.get('repeat')!=='none')return notify('Select a start date to repeat this task.');const t={id:id(),title,due,time613:smart?.time||"",list612:active612,priority:f.has('priority')?'high':'medium',status:'todo',notes:'',repeat:f.get('repeat'),project:f.get('project'),createdAt:new Date().toISOString()};
+ if(smart?.repeat&&f.get('repeat')!=='none'&&smart.repeat!==f.get('repeat'))return notify('Repeat settings differ. Choose Does not repeat to use the phrase, or Keep text to use Options.');if(!due&&(smart?.repeat||f.get('repeat'))!=='none')return notify('Select a start date to repeat this task.');const t={id:id(),title,due,time613:smart?.time||"",list612:active612,priority:f.has('priority')?'high':'medium',status:'todo',notes:'',repeat:smart?.repeat||f.get('repeat'),project:f.get('project'),createdAt:new Date().toISOString()};
  data.tasks.push(t);if(!save()){data.tasks.pop();return}
  if(filter556)filter556=t.project;draft555={title:'',when:'0',high:false};save623();query610='';taskFilter=taskFilter==='important'&&t.priority==='high'?'important':when==='0'?'today':when!==''?'planned':'open';render();$('#quick555 input[name=title]')?.focus({preventScroll:true})
  });
@@ -1646,8 +1697,50 @@ function clock613(v){
  if(!/^\d\d:\d\d$/.test(v||''))return '';
  const h=Number(v.slice(0,2));return (h%12||12)+v.slice(2)+(h<12?' AM':' PM')
 }
+function spoken628(raw){
+ const words={una:1,dos:2,tres:3,kuwatro:4,kwatro:4,singko:5,sais:6,seis:6,siyete:7,syete:7,otso:8,nuebe:9,nwebe:9,diyes:10,dyis:10,onse:11,dose:12};
+ const m=raw.match(/\s+(?:(?:ng|nang)\s+)?(?:ala[s]?[\s-]+)?([a-z]+|0?[1-9]|1[0-2])(?:(?:\s+y\s+(medya|media))|:([0-5]\d))?\s+(?:(?:ng|nang|sa)\s+)?(umaga|madaling[\s-]?araw|tanghali|hapon|gabi|hatinggabi|hating gabi|[ap]\.?m\.?)[.!?]?$/i);
+ if(!m)return raw;
+ const hour=Number(m[1])||words[m[1].toLowerCase()],period=m[4].toLowerCase();
+ if(!Number.isInteger(hour))return raw;
+ const pm=/^(p|hapon|gabi|tanghali)/.test(period);
+ return raw.slice(0,m.index)+' '+hour+':'+(m[2]?'30':m[3]||'00')+(pm?'pm':'am')
+}
 function parse613(raw,fallback){
- let title=raw.trim(),time='',when=fallback;
+ const text=raw.trim(),m=text.match(/\b(?:araw[- ]araw|every day|every weekday|(?:tuwing|every)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|lunes|martes|miyerkules|huwebes|biyernes|sabado))\b/i);
+ if(!m)return once630(raw,fallback);
+ const left=text.slice(0,m.index).trim().replace(/,$/,'').trim(),right=text.slice(m.index+m[0].length).replace(/^[,\s]+|[.!?]+$/g,'').trim();
+ const rest=[left,right].filter(Boolean).join(' ');
+ if(!rest)return null;
+ const parsed=once630(rest,'');
+ if(left&&right&&(!parsed?.time||parsed.title!==left))return null;
+ if(parsed&&(!parsed.time||parsed.when!=='0'))return null;
+ const repeat=m[1]?'weekly':m[0].toLowerCase()==='every weekday'?'weekdays':'daily';
+ let when=m[1]?tail629('Task '+m[1],'0').when:fallback||'0';
+ if(repeat==='weekdays'){
+ const d=(new Date().getDay()+Number(when))%7;
+ if(d===6||d===0)when=String(Number(when)+(d===6?2:1))
+ }
+ return {title:parsed?.title||rest,time:parsed?.time||'',when,repeat}
+}
+function once630(raw,fallback){
+ const text=raw.trim();
+ // Only consume a leading schedule if it contains an explicit time.
+ for(const gap of [...text.matchAll(/,?\s+/g)].reverse()){
+  if(gap.index>85)continue;
+  const prefix=text.slice(0,gap.index);
+  if(!/(?:[ap]\.?m\.?|umaga|araw|tanghali|hapon|gabi|:\d\d)[.!?]?$/i.test(prefix))continue;
+  const plan=tail629('Task '+prefix.replace(/,\s+/g,' '),fallback);
+  if(!plan?.time||plan.title!=='Task')continue;
+  const title=text.slice(gap.index+gap[0].length).trim();
+  if(!title||/^(?:[ap]\.?m\.?|ng umaga|ng gabi|ng hapon)(?:\s|$)/i.test(title))continue;
+  if(tail629(title,fallback)?.time)return null;
+  return {...plan,title}
+ }
+ return tail629(text,fallback)
+}
+function tail629(raw,fallback){
+ let title=spoken628(raw.trim()),time='',when=fallback;
  const tm=title.match(/\s+(?:(?:at|ng|nang|alas)\s+)?(?:(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*([ap])\.?m\.?|([01]?\d|2[0-3]):([0-5]\d))$/i);
  if(tm){
  time=pad(tm[4]!==undefined?Number(tm[4]):Number(tm[1])%12+(tm[3].toLowerCase()==='p'?12:0))+':'+(tm[2]||tm[5]||'00');
@@ -1665,7 +1758,7 @@ function parse613(raw,fallback){
 function preview613(title,when,off){
  const p=parse613(title,when);
  if(!p)return '';
- return `<span>${off?'Keeping original text':esc(p.title)+' &middot; '+esc(shortDate(shiftDays(localDate(),+p.when)))+' '+clock613(p.time)+(p.time?' &middot; 10 min alert':'')}</span><button type="button" data-toggle613>${off?'Use schedule':'Keep text'}</button>`
+ return `<span>${off?'Keeping original text':esc(p.title)+' &middot; '+esc(shortDate(shiftDays(localDate(),+p.when)))+' '+clock613(p.time)+(p.repeat?' &middot; '+repeats615[p.repeat]:'')+(p.time?' &middot; 10 min alert':'')}</span><button type="button" data-toggle613>${off?'Use schedule':'Keep text'}</button>`
 }
 function bind613(){
  document.addEventListener('input',e=>{
@@ -2215,7 +2308,7 @@ function healthPanel577(){
  const storage=readable?(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':(bytes/1024).toFixed(1)+' KB'):'Unavailable';
  const row=(label,value,detail)=>`<div class="health-row577"><div><strong>${label}</strong><small>${detail}</small></div><b>${esc(value)}</b></div>`;
  const last=meta.lastBackupRequestedAt,age=Number.isFinite(Date.parse(last))?Math.max(0,Math.floor((Date.now()-Date.parse(last))/86400000)):null;
- return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.2.5</span></div>
+ return `<section id="health577" class="card settings-card health577"><div class="flex-between"><div><span class="eyebrow">SYSTEM HEALTH</span><h3>Device status</h3></div><span class="pill">v6.3.0</span></div>
  ${row('Local records',storageIssue?'Needs recovery':writeFailed?'Save failed':readable?'Readable':'Unavailable','Current browser storage')}
  ${row('Record size',storage,'Approximate UTF-8 size, including local copies')}
  ${row('Last saved',saveTimeLabel(meta.lastSavedAt),'Latest successful save recorded')}
@@ -2234,14 +2327,14 @@ async function inspectHealth577(){
  label.textContent='Checking...';
  try{
  if(!('serviceWorker'in navigator)||!('caches'in window)){label.textContent='Not supported';return}
- const cacheName='enal-os-app-shell-v6.2.5-20261217';
+ const cacheName='enal-os-app-shell-v6.3.0-20261217';
  if(!(await caches.keys()).includes(cacheName)){label.textContent='Not cached yet';return}
- const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.2.5','styles.css?v=6.2.5','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+ const cache=await caches.open(cacheName),files=['index.html','app.js?v=6.3.0','styles.css?v=6.3.0','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
  const complete=(await Promise.all(files.map(f=>cache.match(new URL(f,location.href))))).every(Boolean);
  if(!complete){label.textContent='Incomplete cache';return}
  const controller=navigator.serviceWorker.controller;if(!controller){label.textContent='Awaiting activation';return}
  const version=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null)},1000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};try{controller.postMessage('ENAL_VERSION',[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(null)}});
- label.textContent=version==='6.2.5'?'Ready':version?'Reopen to align versions':'Controller version unverified'
+ label.textContent=version==='6.3.0'?'Ready':version?'Reopen to align versions':'Controller version unverified'
  }catch{label.textContent='Check unavailable'}
 }
 document.addEventListener('click',async e=>{
@@ -2258,7 +2351,7 @@ document.addEventListener('click',async e=>{
 window.addEventListener('online',inspectHealth577);window.addEventListener('offline',inspectHealth577);
 navigator.serviceWorker?.addEventListener('controllerchange',inspectHealth577);
 
-function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v6.2.5 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
+function settingsPage(){return `<div class="welcome"><div><h2>Settings & data</h2><p>ENAL OS v6.3.0 &middot; Records are stored on this device. Export a backup before switching devices.</p></div></div><div class="settings-grid">${healthPanel577()}${appearancePanel573()}${backupStatusPanel()}${checkpointPanel576()}<section class="card settings-card"><h3>◉ Profile</h3><p>How should the dashboard greet you?</p><form id="profile-form"><div class="input-group"><label class="input-label" for="display-name">Display name</label><input class="field" id="display-name" name="name" maxlength="50" required value="${esc(data.settings.name||'Boss')}"></div><div class="input-group"><label class="input-label" for="monthly-goal">Monthly income goal (₱)</label><input class="field" id="monthly-goal" name="monthlyGoal" type="number" min="0" step="0.01" value="${Number(data.settings.monthlyGoal)||0}"></div><div class="input-group"><label class="input-label" for="daily-grab-goal">Daily Grab net target (PHP)</label><input class="field" id="daily-grab-goal" name="dailyGrabGoal" type="number" min="0" max="10000000" step="0.01" value="${Number(data.settings.dailyGrabGoal)||0}"></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="card settings-card"><h3>⇩ Backup & restore</h3><p>Your data is saved only on this browser/device. Export JSON to a secure location, especially before clearing app storage or changing phones. A local recovery snapshot alone is not an external backup. ENAL OS records when a backup download is requested, but cannot verify you kept the file.</p><div class="section-actions"><button class="btn btn-primary" data-act="export">↓ Export backup</button><button class="btn" data-act="import">↑ Restore backup</button></div><input id="backup-import" type="file" accept=".json,application/json" style="display:none"></section><section class="card settings-card"><h3>🔒 Privacy & storage</h3><p>No account and no cloud sync. GitHub Pages hosts the app code, but your entries remain stored locally on the device in the browser. This is not encrypted storage; use a device screen lock.</p><p>Offline loading works after the app has been opened on a secure website and the app files have been cached.</p></section><section class="card settings-card"><h3>⚠ Reset workspace</h3><p>Erase all tasks, income/expenses, bills, savings goals, ideas, and milestones from this browser. Export a backup first; a local recovery copy is kept if storage allows.</p><button class="btn btn-danger" data-act="reset">Delete local data</button></section></div>`}
 function modal(title,content){$('#dialog-root').innerHTML=`<div class="dialog-overlay" data-act="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="dialog-close" type="button" data-act="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">${content}</div></div></div>`;setTimeout(()=>$('#dialog-root .field')?.focus(),30)}
 const footer=(button='Save')=>`<div class="dialog-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit">${esc(button)}</button></div>`;
 const option=(v,label,selected)=>`<option value="${esc(v)}" ${String(selected)===String(v)?'selected':''}>${esc(label)}</option>`;
@@ -2359,7 +2452,7 @@ document.addEventListener('click',e=>{
  const raw=localStorage.getItem(KEY);if(!raw)return notify('Save a record first.');
  if(writeCheckpoint576(raw,'manual')){render();notify('Local checkpoint created.')}else notify('Checkpoint could not be saved. Export JSON instead.');return}
  if(e.target.closest('[data-restore576]'))return restoreCheckpoint576();
- if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.2.5'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
+ if(e.target.closest('[data-export576]')){const cp=readCheckpoint576();if(!cp)return notify('No valid checkpoint found.');downloadText('ENAL-OS-checkpoint-'+cp.day+'.json',JSON.stringify({...cp.data,exportedAt:new Date().toISOString(),release:'6.3.0'},null,2),'application/json;charset=utf-8');notify('Checkpoint export requested. Keep the file private.')}
 });
 
 function saveRecovery(reason){try{if(storageIssue)throw Error("Current storage requires repair.");localStorage.setItem(RECOVERY_KEY,JSON.stringify({format:1,createdAt:new Date().toISOString(),reason,data}));return true}catch(e){notify("Local recovery snapshot failed. Export a JSON backup first.");console.error(e);return false}}
@@ -2396,7 +2489,7 @@ function backupStatusPanel(){
 }
 function downloadBackup(){
  if(storageIssue)return downloadDamaged();
- const payload={...data,exportedAt:new Date().toISOString(),release:"6.2.5",recordCounts:snapshotCounts(data)};
+ const payload={...data,exportedAt:new Date().toISOString(),release:"6.3.0",recordCounts:snapshotCounts(data)};
  downloadText("ENAL-OS-backup-"+localDate()+".json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");recordSaveMeta('lastBackupRequestedAt');renderSaveStatus();
  notify("JSON backup download requested. Confirm the file was saved securely.");
 }
